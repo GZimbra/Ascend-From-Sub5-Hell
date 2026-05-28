@@ -13,7 +13,7 @@ namespace Sub5Hell.Dungeon
             Normal,
             Start,
             Item,
-            Boss
+            Exit
         }
 
         public RectInt Bounds;

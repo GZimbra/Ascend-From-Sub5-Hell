@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using Sub5Hell.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -12,6 +11,10 @@ namespace Sub5Hell.UI
     public sealed class MainMenuController : MonoBehaviour
     {
         private const string FallbackGameSceneName = "GameScene";
+        private const string MenuBackgroundResource = "Sprites/main_menu_background";
+        private const string MenuMusicResource = "Audio/menu";
+        private const string ButtonClickResource = "Audio/button_click";
+        private const float ButtonClickVolume = 0.75f;
 
         private readonly List<RectTransform> fogParticles = new();
         private readonly List<Image> fogImages = new();
@@ -24,13 +27,17 @@ namespace Sub5Hell.UI
         private Image fadeOverlay;
         private Image clickFlash;
         private RectTransform dripRoot;
-        private Text optionsText;
+        private GameObject creditsPage;
+        private AudioClip buttonClickClip;
+        private AudioSource buttonClickSource;
+        private float lastButtonClickSoundTime = -1f;
         private string gameSceneName = FallbackGameSceneName;
 
         private void Awake()
         {
             gameSceneName = DetectGameSceneName();
             EnsureAmbientAudio();
+            EnsureButtonClickAudio();
             BuildMenu();
         }
 
@@ -45,15 +52,16 @@ namespace Sub5Hell.UI
             StartCoroutine(PlayRoutine());
         }
 
-        public void Options()
+        public void Credits()
         {
-            if (optionsText == null)
+            if (creditsPage == null)
             {
                 return;
             }
 
-            bool nextState = !optionsText.gameObject.activeSelf;
-            optionsText.gameObject.SetActive(nextState);
+            bool nextState = !creditsPage.activeSelf;
+            creditsPage.SetActive(nextState);
+            PlayButtonClickSound();
             StartCoroutine(FlashRoutine(nextState ? new Color(0.75f, 0.02f, 0.01f, 0.32f) : new Color(0f, 0f, 0f, 0.25f)));
         }
 
@@ -80,7 +88,7 @@ namespace Sub5Hell.UI
             AddPanel("BlackBackplate", canvasRect, Vector2.zero, new Vector2(1920f, 1080f), new Color(0.004f, 0.003f, 0.003f, 1f), 0);
 
             Image background = AddPanel("MenuHallwayBackground", canvasRect, Vector2.zero, new Vector2(1920f, 1080f), Color.white, 1).GetComponent<Image>();
-            background.sprite = CreateBackgroundSprite();
+            background.sprite = LoadMenuBackgroundSprite();
 
             AddPanel("TopCrushShadow", canvasRect, new Vector2(0f, 430f), new Vector2(1920f, 340f), new Color(0f, 0f, 0f, 0.72f), 2);
             AddPanel("BottomCrushShadow", canvasRect, new Vector2(0f, -430f), new Vector2(1920f, 360f), new Color(0f, 0f, 0f, 0.82f), 3);
@@ -117,8 +125,6 @@ namespace Sub5Hell.UI
             redGlitchText = red.rectTransform;
             cyanGlitchText = cyan.rectTransform;
 
-            Text subtitle = AddText("Subtitle", titleRoot, "desca em silencio. saia inteiro.", 28, new Color(0.55f, 0.48f, 0.40f, 1f), new Vector2(0f, -98f), new Vector2(860f, 46f), TextAnchor.MiddleCenter, 4);
-            subtitle.fontStyle = FontStyle.Italic;
         }
 
         private void BuildButtons(RectTransform parent)
@@ -132,15 +138,46 @@ namespace Sub5Hell.UI
             AddPanel("MenuBottomCut", panelRect, new Vector2(0f, -137f), new Vector2(380f, 2f), new Color(0.32f, 0.18f, 0.08f, 0.70f), 2);
 
             Button play = CreateMenuButton(panelRect, "PlayButton", "PLAY", new Vector2(0f, 78f));
-            Button options = CreateMenuButton(panelRect, "OptionsButton", "OPTIONS", new Vector2(0f, 0f));
+            Button credits = CreateMenuButton(panelRect, "CreditsButton", "CREDITS", new Vector2(0f, 0f));
             Button quit = CreateMenuButton(panelRect, "QuitButton", "QUIT", new Vector2(0f, -78f));
             play.onClick.AddListener(Play);
-            options.onClick.AddListener(Options);
+            credits.onClick.AddListener(Credits);
             quit.onClick.AddListener(Quit);
 
-            optionsText = AddText("OptionsPanel", parent, "OPTIONS\nAUDIO: EXISTING MIXER\nVIDEO: URP 2D\nINPUT: KEYBOARD / GAMEPAD", 22, new Color(0.70f, 0.58f, 0.48f, 1f), new Vector2(620f, -130f), new Vector2(430f, 170f), TextAnchor.MiddleLeft, 23);
-            optionsText.gameObject.SetActive(false);
+            creditsPage = BuildCreditsPage(parent);
             dripRoot = AddPanel("BloodDrips", parent, Vector2.zero, new Vector2(1920f, 1080f), Color.clear, 24).GetComponent<RectTransform>();
+        }
+
+        private GameObject BuildCreditsPage(RectTransform parent)
+        {
+            GameObject page = AddPanel("CreditsPage", parent, new Vector2(620f, -130f), new Vector2(500f, 360f), new Color(0.010f, 0.006f, 0.005f, 0.94f), 23);
+            RectTransform pageRect = page.GetComponent<RectTransform>();
+            Image image = page.GetComponent<Image>();
+            image.sprite = CreateGradientSprite("CreditsPageGradient", new Color(0.012f, 0.006f, 0.004f, 0.96f), new Color(0.13f, 0.018f, 0.012f, 0.96f));
+
+            AddPanel("CreditsTopLine", pageRect, new Vector2(0f, 148f), new Vector2(400f, 3f), new Color(0.85f, 0.04f, 0.02f, 0.82f), 1);
+            AddPanel("CreditsBottomLine", pageRect, new Vector2(0f, -148f), new Vector2(400f, 2f), new Color(0.42f, 0.18f, 0.06f, 0.74f), 2);
+
+            Text title = AddText("CreditsTitle", pageRect, "CREDITS", 34, new Color(0.92f, 0.12f, 0.08f, 1f), new Vector2(0f, 102f), new Vector2(420f, 48f), TextAnchor.MiddleCenter, 3);
+            title.fontStyle = FontStyle.Bold;
+
+            Text names = AddText(
+                "CreditsNames",
+                pageRect,
+                "Gabriel Zimbra\nLevy Poeys\nLuis Silva\nMateus Correa\nGuilherme Seixas",
+                27,
+                new Color(0.82f, 0.70f, 0.58f, 1f),
+                new Vector2(0f, -20f),
+                new Vector2(420f, 190f),
+                TextAnchor.MiddleCenter,
+                3);
+            names.lineSpacing = 1.22f;
+            names.fontStyle = FontStyle.Bold;
+
+            Text hint = AddText("CreditsHint", pageRect, "CLICK CREDITS TO CLOSE", 16, new Color(0.48f, 0.38f, 0.30f, 1f), new Vector2(0f, -122f), new Vector2(420f, 32f), TextAnchor.MiddleCenter, 3);
+            hint.fontStyle = FontStyle.Italic;
+            page.SetActive(false);
+            return page;
         }
 
         private Button CreateMenuButton(RectTransform parent, string name, string label, Vector2 position)
@@ -178,6 +215,7 @@ namespace Sub5Hell.UI
 
         internal void TriggerButtonClickEffect(RectTransform source)
         {
+            PlayButtonClickSound();
             StartCoroutine(FlashRoutine(new Color(0.80f, 0.01f, 0.005f, 0.34f)));
             if (source != null && dripRoot != null)
             {
@@ -187,6 +225,7 @@ namespace Sub5Hell.UI
 
         private IEnumerator PlayRoutine()
         {
+            PlayButtonClickSound();
             TriggerButtonClickEffect(null);
             yield return FadeRoutine(0f, 1f, 0.55f);
             SceneManager.LoadScene(gameSceneName);
@@ -194,6 +233,7 @@ namespace Sub5Hell.UI
 
         private IEnumerator QuitRoutine()
         {
+            PlayButtonClickSound();
             TriggerButtonClickEffect(null);
             yield return FadeRoutine(0f, 1f, 0.35f);
 #if UNITY_EDITOR
@@ -345,23 +385,47 @@ namespace Sub5Hell.UI
 
         private void EnsureAmbientAudio()
         {
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.PlayMusic();
-                return;
-            }
-
             if (FindAnyObjectByType<AudioListener>() == null)
             {
                 gameObject.AddComponent<AudioListener>();
             }
 
             AudioSource source = gameObject.AddComponent<AudioSource>();
-            source.clip = CreateAmbientLoop();
+            source.clip = Resources.Load<AudioClip>(MenuMusicResource) ?? CreateAmbientLoop();
             source.loop = true;
-            source.volume = 0.18f;
+            source.volume = 0.45f;
             source.spatialBlend = 0f;
             source.Play();
+        }
+
+        private void EnsureButtonClickAudio()
+        {
+            buttonClickClip = Resources.Load<AudioClip>(ButtonClickResource);
+            if (buttonClickClip == null)
+            {
+                return;
+            }
+
+            buttonClickSource = gameObject.AddComponent<AudioSource>();
+            buttonClickSource.playOnAwake = false;
+            buttonClickSource.loop = false;
+            buttonClickSource.spatialBlend = 0f;
+        }
+
+        private void PlayButtonClickSound()
+        {
+            if (buttonClickClip == null || buttonClickSource == null)
+            {
+                return;
+            }
+
+            if (Time.unscaledTime - lastButtonClickSoundTime < 0.08f)
+            {
+                return;
+            }
+
+            lastButtonClickSoundTime = Time.unscaledTime;
+            buttonClickSource.PlayOneShot(buttonClickClip, ButtonClickVolume);
         }
 
         private static AudioClip CreateAmbientLoop()
@@ -494,6 +558,11 @@ namespace Sub5Hell.UI
 
             texture.Apply();
             return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 32f);
+        }
+
+        private static Sprite LoadMenuBackgroundSprite()
+        {
+            return Resources.Load<Sprite>(MenuBackgroundResource) ?? CreateBackgroundSprite();
         }
 
         private static Sprite CreateScanlineSprite()

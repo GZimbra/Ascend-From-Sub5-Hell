@@ -30,6 +30,7 @@ namespace Sub5Hell.Player
         public int CurrentHealth => currentHealth;
         public int MaxHealth => maxHealth;
         public float HealthPercent => maxHealth <= 0 ? 0f : currentHealth / (float)maxHealth;
+        public bool IsAlive => currentHealth > 0;
 
         private void Awake()
         {

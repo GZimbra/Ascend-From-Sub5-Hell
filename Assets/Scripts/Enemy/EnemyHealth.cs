@@ -1,45 +1,34 @@
 using System;
-using System.Collections;
-using Sub5Hell.Core;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace Sub5Hell.Enemy
 {
-    /// <summary>
-    /// Attach to Enemy prefabs. Receives hammer damage and handles death feedback.
-    /// </summary>
     public sealed class EnemyHealth : MonoBehaviour
     {
+        private const string DeathClipResource = "Audio/dead";
+        private const float DeathVolume = 0.85f;
+
+        private static readonly Color BloodRed = new(1f, 0f, 0f, 1f);
+        private static readonly Color BloodRedFade = new(0.45f, 0f, 0f, 0f);
+        private static AudioClip deathClip;
+
         public event Action<EnemyHealth> Died;
 
-        [SerializeField] private int maxHealth = 2;
-        [SerializeField] private ParticleSystem bloodBurstPrefab;
-        [SerializeField] private string deathSfx = "enemy_death";
-        [SerializeField] private Color damageFlashColor = new(1f, 0.05f, 0.05f, 1f);
-        [SerializeField] private float damageFlashSeconds = 0.08f;
-        [SerializeField] private Color deathBloodColor = new(0.72f, 0.01f, 0.005f, 1f);
-        [SerializeField] private Color deathAshColor = new(0.28f, 0.005f, 0.005f, 1f);
+        [SerializeField] private int maxHealth = 3;
+        [SerializeField] private float destroyDelay = 0.12f;
+        [SerializeField] private float particleLifetime = 2f;
 
         private int currentHealth;
-        private SpriteRenderer[] spriteRenderers;
-        private Color[] baseColors;
-        private Coroutine flashRoutine;
         private bool dead;
+
+        public bool IsDead => dead;
 
         private void Awake()
         {
             currentHealth = maxHealth;
-            spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
-            baseColors = new Color[spriteRenderers.Length];
-            for (int i = 0; i < spriteRenderers.Length; i++)
-            {
-                baseColors[i] = spriteRenderers[i].color;
-            }
         }
 
-        /// <summary>
-        /// Applies damage to the enemy and kills it when health reaches zero.
-        /// </summary>
         public void TakeDamage(int amount)
         {
             if (dead || amount <= 0)
@@ -48,124 +37,123 @@ namespace Sub5Hell.Enemy
             }
 
             currentHealth = Mathf.Max(0, currentHealth - amount);
-            FlashDamage();
-            if (currentHealth > 0)
+            if (currentHealth <= 0)
             {
-                return;
-            }
-
-            Die();
-        }
-
-        /// <summary>
-        /// Resets health for reuse by a pool or respawn system.
-        /// </summary>
-        public void ResetHealth()
-        {
-            dead = false;
-            currentHealth = maxHealth;
-        }
-
-        private void FlashDamage()
-        {
-            if (flashRoutine != null)
-            {
-                StopCoroutine(flashRoutine);
-            }
-
-            flashRoutine = StartCoroutine(FlashRoutine());
-        }
-
-        private IEnumerator FlashRoutine()
-        {
-            SetRendererColor(damageFlashColor);
-            yield return new WaitForSeconds(damageFlashSeconds);
-            for (int i = 0; i < spriteRenderers.Length; i++)
-            {
-                if (spriteRenderers[i] != null)
-                {
-                    spriteRenderers[i].color = baseColors[i];
-                }
-            }
-        }
-
-        private void SetRendererColor(Color color)
-        {
-            foreach (SpriteRenderer spriteRenderer in spriteRenderers)
-            {
-                if (spriteRenderer != null)
-                {
-                    spriteRenderer.color = color;
-                }
+                Die();
             }
         }
 
         private void Die()
         {
             dead = true;
-            AudioManager.Instance?.Play(deathSfx);
-            ParticleSystem burst = bloodBurstPrefab != null
-                ? Instantiate(bloodBurstPrefab, transform.position, Quaternion.identity)
-                : CreateFallbackDeathBurst();
-            burst.Play();
-            Destroy(burst.gameObject, burst.main.duration + burst.main.startLifetime.constantMax + 0.15f);
-
+            PlayDeathSound(transform.position);
+            SpawnDeathParticles();
             Died?.Invoke(this);
-            Destroy(gameObject);
+
+            foreach (Collider2D collider in GetComponentsInChildren<Collider2D>())
+            {
+                collider.enabled = false;
+            }
+
+            foreach (SpriteRenderer renderer in GetComponentsInChildren<SpriteRenderer>())
+            {
+                renderer.enabled = false;
+            }
+
+            Destroy(gameObject, destroyDelay);
         }
 
-        private ParticleSystem CreateFallbackDeathBurst()
+        private static void PlayDeathSound(Vector3 position)
         {
-            GameObject burstObject = new("EnemyDeathBurst");
-            burstObject.transform.position = transform.position;
+            deathClip ??= Resources.Load<AudioClip>(DeathClipResource);
+            if (deathClip == null)
+            {
+                return;
+            }
 
-            ParticleSystem burst = burstObject.AddComponent<ParticleSystem>();
-            ParticleSystem.MainModule main = burst.main;
-            main.duration = 0.32f;
+            GameObject audioObject = new("EnemyDeathOneShot");
+            audioObject.transform.position = position;
+            AudioSource source = audioObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.spatialBlend = 0f;
+            source.PlayOneShot(deathClip, DeathVolume);
+            Destroy(audioObject, deathClip.length + 0.1f);
+        }
+
+        private void SpawnDeathParticles()
+        {
+            GameObject effect = new("EnemyDeathParticles");
+            effect.transform.position = transform.position;
+            Light2D deathLight = effect.AddComponent<Light2D>();
+            deathLight.lightType = Light2D.LightType.Point;
+            deathLight.color = Color.red;
+            deathLight.intensity = 2.4f;
+            deathLight.pointLightOuterRadius = 2.1f;
+            deathLight.pointLightInnerRadius = 0.35f;
+
+            ParticleSystem particles = effect.AddComponent<ParticleSystem>();
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = particles.main;
+            main.playOnAwake = false;
+            main.startColor = BloodRed;
+            main.startLifetime = 0.45f;
+            main.startSpeed = 3.2f;
+            main.startSize = 0.16f;
+            main.duration = 0.22f;
             main.loop = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.58f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 4.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.18f);
-            main.startColor = new ParticleSystem.MinMaxGradient(deathBloodColor, deathAshColor);
-            main.gravityModifier = 0.12f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
-            ParticleSystem.EmissionModule emission = burst.emission;
-            emission.enabled = true;
+            ParticleSystem.ColorOverLifetimeModule colorOverLifetime = particles.colorOverLifetime;
+            colorOverLifetime.enabled = true;
+            colorOverLifetime.color = new ParticleSystem.MinMaxGradient(BloodRed, BloodRedFade);
+
+            ParticleSystem.EmissionModule emission = particles.emission;
             emission.rateOverTime = 0f;
-            emission.SetBursts(new[]
-            {
-                new ParticleSystem.Burst(0f, (short)28),
-                new ParticleSystem.Burst(0.05f, (short)10)
-            });
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 24) });
 
-            ParticleSystem.ShapeModule shape = burst.shape;
-            shape.enabled = true;
+            ParticleSystem.ShapeModule shape = particles.shape;
             shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = 0.18f;
-            shape.arc = 360f;
+            shape.radius = 0.22f;
 
-            ParticleSystem.ColorOverLifetimeModule color = burst.colorOverLifetime;
-            color.enabled = true;
-            Gradient gradient = new();
-            gradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(deathBloodColor, 0f),
-                    new GradientColorKey(deathAshColor, 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(1f, 0f),
-                    new GradientAlphaKey(0.75f, 0.45f),
-                    new GradientAlphaKey(0f, 1f)
-                });
-            color.color = new ParticleSystem.MinMaxGradient(gradient);
+            ParticleSystemRenderer renderer = particles.GetComponent<ParticleSystemRenderer>();
+            renderer.sortingOrder = 30;
+            Material deathMaterial = CreateDeathParticleMaterial();
+            if (deathMaterial != null)
+            {
+                renderer.material = deathMaterial;
+            }
 
-            ParticleSystemRenderer renderer = burst.GetComponent<ParticleSystemRenderer>();
-            renderer.sortingOrder = 34;
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            return burst;
+            particles.Play();
+            Destroy(effect, particleLifetime);
+        }
+
+        private static Material CreateDeathParticleMaterial()
+        {
+            Shader shader =
+                Shader.Find("Universal Render Pipeline/Particles/Unlit") ??
+                Shader.Find("Particles/Standard Unlit") ??
+                Shader.Find("Sprites/Default") ??
+                Shader.Find("Unlit/Color");
+
+            if (shader == null)
+            {
+                return null;
+            }
+
+            Material material = new(shader);
+            SetMaterialColor(material, "_BaseColor", BloodRed);
+            SetMaterialColor(material, "_TintColor", BloodRed);
+            SetMaterialColor(material, "_Color", BloodRed);
+            return material;
+        }
+
+        private static void SetMaterialColor(Material material, string propertyName, Color color)
+        {
+            if (material.HasProperty(propertyName))
+            {
+                material.SetColor(propertyName, color);
+            }
         }
     }
 }

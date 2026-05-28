@@ -8,7 +8,7 @@ namespace Sub5Hell.Player
 {
     /// <summary>
     /// Attach to the HammerProjectile prefab. Requires Rigidbody2D and Collider2D.
-    /// Handles fake top-down arc, one wall bounce and enemy damage.
+    /// Handles fake top-down arc and one wall bounce.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D))]
     public sealed class HammerProjectile : MonoBehaviour
@@ -20,7 +20,6 @@ namespace Sub5Hell.Player
         [SerializeField] private float spinDegreesPerSecond = 900f;
         [SerializeField] private LayerMask wallLayer;
         [SerializeField] private string wallHitSfx = "hammer_thud";
-        [SerializeField] private string enemyHitSfx = "enemy_grunt";
 
         private Rigidbody2D rb;
         private Collider2D projectileCollider;
@@ -134,15 +133,13 @@ namespace Sub5Hell.Player
             if (other.TryGetComponent(out EnemyHealth enemyHealth))
             {
                 enemyHealth.TakeDamage(damage);
-                AudioManager.Instance?.Play(enemyHitSfx);
                 Despawn();
                 return;
             }
 
-            if (other.TryGetComponent(out JamesSaphire boss))
+            if (other.TryGetComponent(out BossHealth bossHealth))
             {
-                boss.TakeDamage(damage);
-                AudioManager.Instance?.Play(enemyHitSfx);
+                bossHealth.TakeDamage(damage);
                 Despawn();
             }
         }

@@ -15,6 +15,8 @@ namespace Sub5Hell.Player
     /// </summary>
     public sealed class HammerThrow : MonoBehaviour
     {
+        private const string ThrowClipResource = "Audio/throw";
+
         public System.Action<int, int> AmmoChanged;
 
         [SerializeField] private HammerProjectile hammerProjectilePrefab;
@@ -34,11 +36,14 @@ namespace Sub5Hell.Player
         [SerializeField] private LayerMask hitLayerMask = ~0;
         [SerializeField] private string swingSfx = "hammer_swing";
         [SerializeField] private string throwSfx = "hammer_whoosh";
+        [SerializeField] private float throwVolume = 0.85f;
 
         private readonly Queue<HammerProjectile> pool = new();
         private readonly Collider2D[] swingHits = new Collider2D[32];
         private readonly HashSet<int> damagedTargets = new();
         private Collider2D[] ownerColliders;
+        private AudioClip throwClip;
+        private AudioSource throwSource;
         private int ammo;
         private float nextSwingTime;
         private float nextFireTime;
@@ -53,6 +58,7 @@ namespace Sub5Hell.Player
             controller ??= GetComponent<PlayerController>();
             ownerColliders = GetComponentsInChildren<Collider2D>();
             ammo = maxAmmo;
+            EnsureThrowAudio();
             BuildPool();
         }
 
@@ -82,7 +88,7 @@ namespace Sub5Hell.Player
         private void Update()
         {
             GameState state = GameManager.Instance != null ? GameManager.Instance.CurrentState : GameState.PLAYING;
-            if (state != GameState.PLAYING && state != GameState.BOSS_FIGHT)
+            if (state != GameState.PLAYING)
             {
                 return;
             }
@@ -149,7 +155,7 @@ namespace Sub5Hell.Player
             Vector3 spawnPosition = transform.position + (Vector3)(aimDirection * spawnForwardOffset);
             HammerProjectile projectile = GetProjectile();
             projectile.Launch(spawnPosition, aimDirection, projectileSpeed, ReturnProjectile, ownerColliders);
-            AudioManager.Instance?.Play(throwSfx);
+            PlayThrowSound();
             return true;
         }
 
@@ -197,8 +203,8 @@ namespace Sub5Hell.Player
             EnemyHealth enemy = hit.GetComponentInParent<EnemyHealth>();
             if (enemy != null)
             {
-                int id = enemy.GetInstanceID();
-                if (damagedTargets.Add(id))
+                int enemyId = enemy.GetInstanceID();
+                if (damagedTargets.Add(enemyId))
                 {
                     enemy.TakeDamage(swingDamage);
                 }
@@ -206,14 +212,16 @@ namespace Sub5Hell.Player
                 return;
             }
 
-            JamesSaphire boss = hit.GetComponentInParent<JamesSaphire>();
-            if (boss != null)
+            BossHealth boss = hit.GetComponentInParent<BossHealth>();
+            if (boss == null)
             {
-                int id = boss.GetInstanceID();
-                if (damagedTargets.Add(id))
-                {
-                    boss.TakeDamage(swingDamage);
-                }
+                return;
+            }
+
+            int bossId = boss.GetInstanceID();
+            if (damagedTargets.Add(bossId))
+            {
+                boss.TakeDamage(swingDamage);
             }
         }
 
@@ -263,6 +271,31 @@ namespace Sub5Hell.Player
                 projectile.gameObject.SetActive(false);
                 pool.Enqueue(projectile);
             }
+        }
+
+        private void EnsureThrowAudio()
+        {
+            throwClip = Resources.Load<AudioClip>(ThrowClipResource);
+            if (throwClip == null)
+            {
+                return;
+            }
+
+            throwSource = gameObject.AddComponent<AudioSource>();
+            throwSource.playOnAwake = false;
+            throwSource.loop = false;
+            throwSource.spatialBlend = 0f;
+        }
+
+        private void PlayThrowSound()
+        {
+            if (throwClip != null && throwSource != null)
+            {
+                throwSource.PlayOneShot(throwClip, throwVolume);
+                return;
+            }
+
+            AudioManager.Instance?.Play(throwSfx);
         }
 
         private HammerProjectile GetProjectile()

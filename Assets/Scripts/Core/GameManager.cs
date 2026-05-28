@@ -15,7 +15,6 @@ namespace Sub5Hell.Core
         PLAYING,
         PAUSED,
         DEAD,
-        BOSS_FIGHT,
         WIN
     }
 
@@ -32,13 +31,26 @@ namespace Sub5Hell.Core
 
         private const string BestTimeKey = "SUB5HELL_BEST_TIME";
         private const string LastTimeKey = "SUB5HELL_LAST_TIME";
+        private const string AmbientClipResource = "Audio/ambient";
+        private const string IntroClipResource = "Audio/intro";
+        private const string WinClipResource = "Audio/win";
 
         [SerializeField] private string titleSceneName = "TitleScene";
         [SerializeField] private string gameSceneName = "GameScene";
         [SerializeField] private bool lockCursorDuringPlay;
+        [SerializeField] private float ambientVolume = 0.45f;
+        [SerializeField] private float introVolume = 0.9f;
+        [SerializeField] private float winVolume = 0.9f;
 
         private float runTimer;
         private bool timerRunning;
+        private AudioClip ambientClip;
+        private AudioSource ambientSource;
+        private AudioClip introClip;
+        private AudioSource introSource;
+        private AudioClip winClip;
+        private AudioSource winSource;
+        private AudioListener fallbackAudioListener;
 
         public GameState CurrentState { get; private set; } = GameState.TITLE;
         public float RunTimer => runTimer;
@@ -53,6 +65,10 @@ namespace Sub5Hell.Core
 
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            EnsureAmbientAudio();
+            EnsureIntroAudio();
+            EnsureWinAudio();
+            EnsureAudioListener();
         }
 
         private void Start()
@@ -62,8 +78,11 @@ namespace Sub5Hell.Core
             {
                 runTimer = 0f;
                 timerRunning = true;
+                EnsureAudioListener();
                 SetState(GameState.PLAYING);
                 AudioManager.Instance?.PlayMusic();
+                PlayAmbientMusic();
+                PlayIntroSound();
             }
         }
 
@@ -92,7 +111,7 @@ namespace Sub5Hell.Core
             CurrentState = nextState;
 
             Time.timeScale = nextState == GameState.PAUSED ? 0f : 1f;
-            Cursor.lockState = lockCursorDuringPlay && (nextState == GameState.PLAYING || nextState == GameState.BOSS_FIGHT)
+            Cursor.lockState = lockCursorDuringPlay && nextState == GameState.PLAYING
                 ? CursorLockMode.Confined
                 : CursorLockMode.None;
 
@@ -124,15 +143,6 @@ namespace Sub5Hell.Core
         }
 
         /// <summary>
-        /// Enters the boss-fight state and switches music if an AudioManager exists.
-        /// </summary>
-        public void BeginBossFight()
-        {
-            SetState(GameState.BOSS_FIGHT);
-            AudioManager.Instance?.PlayBossMusic();
-        }
-
-        /// <summary>
         /// Records a death, stops the timer and saves the last run time.
         /// </summary>
         public void RegisterDeath()
@@ -157,6 +167,7 @@ namespace Sub5Hell.Core
 
             PlayerPrefs.SetFloat(LastTimeKey, runTimer);
             PlayerPrefs.Save();
+            PlayWinSound();
             SetState(GameState.WIN);
         }
 
@@ -182,8 +193,11 @@ namespace Sub5Hell.Core
             yield return SceneManager.LoadSceneAsync(gameSceneName);
             runTimer = 0f;
             timerRunning = true;
+            EnsureAudioListener();
             AudioManager.Instance?.PlayMusic();
+            PlayAmbientMusic();
             SetState(GameState.PLAYING);
+            PlayIntroSound();
         }
 
         private IEnumerator LoadSceneRoutine(string sceneName, GameState stateAfterLoad)
@@ -192,7 +206,106 @@ namespace Sub5Hell.Core
             yield return SceneManager.LoadSceneAsync(sceneName);
             runTimer = 0f;
             timerRunning = false;
+            StopAmbientMusic();
             SetState(stateAfterLoad);
+        }
+
+        private void EnsureAmbientAudio()
+        {
+            ambientClip = Resources.Load<AudioClip>(AmbientClipResource);
+            if (ambientClip == null)
+            {
+                return;
+            }
+
+            ambientSource = gameObject.AddComponent<AudioSource>();
+            ambientSource.clip = ambientClip;
+            ambientSource.playOnAwake = false;
+            ambientSource.loop = true;
+            ambientSource.spatialBlend = 0f;
+            ambientSource.volume = ambientVolume;
+        }
+
+        private void PlayAmbientMusic()
+        {
+            if (ambientSource == null || ambientClip == null)
+            {
+                return;
+            }
+
+            ambientSource.volume = ambientVolume;
+            if (!ambientSource.isPlaying)
+            {
+                ambientSource.Play();
+            }
+        }
+
+        private void StopAmbientMusic()
+        {
+            if (ambientSource != null && ambientSource.isPlaying)
+            {
+                ambientSource.Stop();
+            }
+        }
+
+        private void EnsureIntroAudio()
+        {
+            introClip = Resources.Load<AudioClip>(IntroClipResource);
+            if (introClip == null)
+            {
+                return;
+            }
+
+            introSource = gameObject.AddComponent<AudioSource>();
+            introSource.playOnAwake = false;
+            introSource.loop = false;
+            introSource.spatialBlend = 0f;
+        }
+
+        private void PlayIntroSound()
+        {
+            if (introClip == null || introSource == null)
+            {
+                return;
+            }
+
+            introSource.Stop();
+            introSource.PlayOneShot(introClip, introVolume);
+        }
+
+        private void EnsureWinAudio()
+        {
+            winClip = Resources.Load<AudioClip>(WinClipResource);
+            if (winClip == null)
+            {
+                return;
+            }
+
+            winSource = gameObject.AddComponent<AudioSource>();
+            winSource.playOnAwake = false;
+            winSource.loop = false;
+            winSource.spatialBlend = 0f;
+        }
+
+        private void PlayWinSound()
+        {
+            if (winClip == null || winSource == null)
+            {
+                return;
+            }
+
+            winSource.Stop();
+            winSource.PlayOneShot(winClip, winVolume);
+        }
+
+        private void EnsureAudioListener()
+        {
+            if (FindAnyObjectByType<AudioListener>() != null)
+            {
+                return;
+            }
+
+            fallbackAudioListener ??= gameObject.AddComponent<AudioListener>();
         }
     }
 }

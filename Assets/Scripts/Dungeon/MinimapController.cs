@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Sub5Hell.Dungeon
 {
     /// <summary>
-    /// Attach to a UI RectTransform named "Minimap". Draws explored rooms, player dot and pulsing boss room.
+    /// Attach to a UI RectTransform named "Minimap". Draws explored rooms, player dot and final room.
     /// </summary>
     public sealed class MinimapController : MonoBehaviour
     {
@@ -17,7 +17,7 @@ namespace Sub5Hell.Dungeon
         [SerializeField] private Transform player;
         [SerializeField] private Vector2 minimapSize = new(180f, 140f);
         [SerializeField] private Color exploredColor = new(0.12f, 0.12f, 0.12f, 0.85f);
-        [SerializeField] private Color bossColor = new(1f, 0.05f, 0.05f, 0.8f);
+        [SerializeField] private Color exitColor = new(1f, 0.05f, 0.05f, 0.8f);
 
         private readonly Dictionary<RoomData, Image> roomImages = new();
         private RectInt bounds;
@@ -84,14 +84,14 @@ namespace Sub5Hell.Dungeon
             {
                 RoomData room = pair.Key;
                 Image image = pair.Value;
-                if (!room.Explored && room.Kind != RoomData.RoomKind.Boss)
+                if (!room.Explored && room.Kind != RoomData.RoomKind.Exit)
                 {
                     image.color = Color.clear;
                     continue;
                 }
 
-                Color target = room.Kind == RoomData.RoomKind.Boss ? bossColor : exploredColor;
-                if (room.Kind == RoomData.RoomKind.Boss)
+                Color target = room.Kind == RoomData.RoomKind.Exit ? exitColor : exploredColor;
+                if (room.Kind == RoomData.RoomKind.Exit)
                 {
                     target.a *= 0.55f + Mathf.PingPong(Time.time * 1.6f, 0.45f);
                 }

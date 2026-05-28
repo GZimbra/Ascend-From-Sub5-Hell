@@ -540,7 +540,7 @@ MonoBehaviour:
   completionTimeLabel: {fileID: 1013339123}
   diamondRain: {fileID: 0}
   titleButton: {fileID: 226081347}
-  completionPrefix: JAMES SAPHIRE DELETADO.
+  completionPrefix: JAMES SAPHIRE DELETED.
 --- !u!225 &304541451
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -661,7 +661,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: MOGGADO
+  m_Text: MOGGED
 --- !u!222 &322403299
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -703,7 +703,6 @@ MonoBehaviour:
   sfxGroup: {fileID: 0}
   musicGroup: {fileID: 0}
   backgroundMusic: {fileID: 0}
-  bossMusic: {fileID: 0}
   musicVolume: 0.7
   dripLoop: {fileID: 0}
   dripVolume: 0.35
@@ -754,9 +753,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 95f2242dcc1b80146b65379594f71d0f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Sub5Hell.Items.ItemCollectionTracker
-  bossDoorCollider: {fileID: 0}
-  bossDoorVisual: {fileID: 0}
-  unlockSfx: boss_door_unlock
 --- !u!4 &411703832
 Transform:
   m_ObjectHideFlags: 0
@@ -823,14 +819,14 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: 'ITENS NECESSARIOS
+  m_Text: 'REQUIRED ITEMS
 
-    [ ] PEDACO DE GELO
+    [ ] ICE SHARD
 
     [ ] GWASHA
 
-    [ ] AGUA
-    DE COCO'
+    [ ] COCONUT
+    WATER'
 --- !u!222 &439123884
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1806,7 +1802,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: o porao te moggou.
+  m_Text: the basement mogged you.
 --- !u!222 &910990481
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2044,7 +2040,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: JAMES SAPHIRE DELETADO.
+  m_Text: JAMES SAPHIRE DELETED.
 --- !u!222 &1013339124
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2251,17 +2247,15 @@ MonoBehaviour:
   mapArtScaleMultiplier: 1.18
   mapBoundaryPadding: 1.2
   player: {fileID: 2127742647}
-  enemyPrefab: {fileID: 1044402785842824799, guid: 00641969bd298e64fb9bf44500d11051, type: 3}
   enemyPrefabs:
-  - {fileID: 1044402785842824799, guid: 00641969bd298e64fb9bf44500d11051, type: 3}
-  - {fileID: 524758454009471880, guid: 07d69bf6fc8e4512b4dc98ad9f532041, type: 3}
-  - {fileID: 7519004635158812765, guid: 1297a905f51c46e18e065c735e63375c, type: 3}
+  - {fileID: 100000, guid: c1000000000000000000000000000001, type: 3}
+  - {fileID: 100000, guid: c2000000000000000000000000000002, type: 3}
+  - {fileID: 100000, guid: c3000000000000000000000000000003, type: 3}
+  bossPrefab: {fileID: 100000, guid: e2000000000000000000000000000002, type: 3}
   icePickupPrefab: {fileID: 2486742434221889813, guid: e7e7b2393deaf034088c2987a7dea9b3, type: 3}
   gwashaPickupPrefab: {fileID: 8596932203093984716, guid: ec6f469dccb5ed64a9da3fc36512078e, type: 3}
   coconutPickupPrefab: {fileID: 551492607590416750, guid: daca8f012238a7e4b965c5e6eac76a77, type: 3}
-  bossPrefab: {fileID: 6726670356803459505, guid: 691b47579ef23b446a4539d8ac348458, type: 3}
   fogOverlayPrefab: {fileID: 6949711224333386765, guid: 88f776be1fd5e0d42ac4f2439b9fdb86, type: 3}
-  bossDoorPrefab: {fileID: 5442041143386523859, guid: 3e08e525e90e63a4f8b6b68858baf4cf, type: 3}
   pipePrefab: {fileID: 1527561874266363130, guid: a89776198c6bd3a43a2be4ecf811a26f, type: 3}
   hangingBulbPrefab: {fileID: 878812833114026268, guid: 3a4e7cc3745b10f439341b850033818b, type: 3}
   floorCrackPrefab: {fileID: 5464681861757703556, guid: 2a49f234b7d67d541a8f699d9e17e17f, type: 3}
@@ -2284,6 +2278,8 @@ MonoBehaviour:
   roomLightColor: {r: 1, g: 0.74, b: 0.34, a: 1}
   roomLightRadiusMin: 7.2
   roomLightRadiusMax: 9.2
+  maxEnemiesPerSpawner: 7
+  enemySpawnInterval: 3.5
   usePlayerFog: 1
   playerFogRevealRadius: 3.2
   playerFogFeatherRadius: 2.4
@@ -2379,7 +2375,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: TITULO
+  m_Text: TITLE
 --- !u!222 &1154728314
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2458,7 +2454,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: ASCENDEU AO GANDY'S HEAVEN
+  m_Text: ASCENDED TO GANDY'S HEAVEN
 --- !u!222 &1218725653
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2526,7 +2522,6 @@ MonoBehaviour:
   player: {fileID: 2127742647}
   minimapSize: {x: 180, y: 140}
   exploredColor: {r: 0.12, g: 0.12, b: 0.12, a: 0.85}
-  bossColor: {r: 1, g: 0.05, b: 0.05, a: 0.8}
 --- !u!114 &1330315265
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2635,7 +2630,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: TENTAR DE NOVO
+  m_Text: TRY AGAIN
 --- !u!222 &1380840642
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -3224,7 +3219,7 @@ MonoBehaviour:
   messageLabel: {fileID: 141029550}
   messageGroup: {fileID: 141029547}
   messageSeconds: 5.5
-  startMessage: PEGUE AS 3 RELIQUIAS PARA ASCENDER AO GANDY'S HEAVEN.
+  startMessage: COLLECT THE 3 RELICS TO ASCEND TO GANDY'S HEAVEN.
 --- !u!114 &1512868592
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3323,7 +3318,6 @@ RectTransform:
   - {fileID: 141029549}
   - {fileID: 1330315263}
   - {fileID: 1681883247}
-  - {fileID: 1578022336}
   - {fileID: 1993226494}
   - {fileID: 615806986}
   - {fileID: 778210614}
@@ -3456,24 +3450,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1555746012}
   m_CullTransparentMesh: 1
---- !u!1 &1578022335
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1578022336}
-  - component: {fileID: 1578022338}
-  - component: {fileID: 1578022337}
-  m_Layer: 0
-  m_Name: BossVignette
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
 --- !u!224 &1578022336
 RectTransform:
   m_ObjectHideFlags: 0

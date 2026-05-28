@@ -22,6 +22,19 @@ namespace Sub5Hell.Dungeon
         private Texture2D fogTexture;
         private float lastScale;
 
+        public static PlayerFogOfWar Active { get; private set; }
+
+        public static bool IsWorldPositionRevealed(Vector3 worldPosition, float extraRadius = 0f)
+        {
+            if (Active == null || Active.target == null)
+            {
+                return true;
+            }
+
+            float visibleRadius = Active.revealRadius + Mathf.Max(0f, extraRadius);
+            return Vector2.Distance(worldPosition, Active.target.position) <= visibleRadius;
+        }
+
         public void Configure(Transform followTarget, Camera camera, float radius, float feather)
         {
             target = followTarget;
@@ -32,6 +45,7 @@ namespace Sub5Hell.Dungeon
 
         private void Awake()
         {
+            Active = this;
             spriteRenderer = GetComponent<SpriteRenderer>();
             fogTexture = CreateFogTexture();
             spriteRenderer.sprite = Sprite.Create(fogTexture, new Rect(0f, 0f, TextureSize, TextureSize), new Vector2(0.5f, 0.5f), PixelsPerUnit);
@@ -39,6 +53,14 @@ namespace Sub5Hell.Dungeon
             spriteRenderer.sprite.hideFlags = HideFlags.HideAndDontSave;
             spriteRenderer.sortingOrder = sortingOrder;
             spriteRenderer.color = Color.white;
+        }
+
+        private void OnDestroy()
+        {
+            if (Active == this)
+            {
+                Active = null;
+            }
         }
 
         private void Start()

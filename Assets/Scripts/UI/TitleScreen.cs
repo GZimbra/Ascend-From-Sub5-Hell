@@ -12,6 +12,10 @@ namespace Sub5Hell.UI
     /// </summary>
     public sealed class TitleScreen : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
+        private const string MenuMusicResource = "Audio/menu";
+        private const string ButtonClickResource = "Audio/button_click";
+        private const float ButtonClickVolume = 0.75f;
+
         [SerializeField] private CanvasGroup titleGroup;
         [SerializeField] private RectTransform redGlitchText;
         [SerializeField] private RectTransform cyanGlitchText;
@@ -23,6 +27,13 @@ namespace Sub5Hell.UI
         [SerializeField] private float flickerMaxAlpha = 1f;
 
         private Coroutine hoverRoutine;
+        private AudioClip buttonClickClip;
+
+        private void Awake()
+        {
+            EnsureMenuMusic();
+            buttonClickClip = Resources.Load<AudioClip>(ButtonClickResource);
+        }
 
         private void OnEnable()
         {
@@ -56,25 +67,77 @@ namespace Sub5Hell.UI
         /// </summary>
         public void StartGame()
         {
+            PlayButtonClickSound();
+            StartCoroutine(StartGameRoutine());
+        }
+
+        private IEnumerator StartGameRoutine()
+        {
+            yield return new WaitForSecondsRealtime(0.08f);
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.StartNewRun();
-                return;
+                yield break;
             }
 
             SceneManager.LoadScene(gameSceneName);
         }
 
-        /// <summary>
-        /// Closes the game. In the editor, stops Play Mode.
-        /// </summary>
+        private void PlayButtonClickSound()
+        {
+            if (buttonClickClip == null)
+            {
+                return;
+            }
+
+            GameObject audioObject = new("MenuButtonClickOneShot");
+            DontDestroyOnLoad(audioObject);
+            AudioSource source = audioObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.spatialBlend = 0f;
+            source.PlayOneShot(buttonClickClip, ButtonClickVolume);
+            Destroy(audioObject, buttonClickClip.length + 0.1f);
+        }
+
         public void QuitGame()
         {
+            PlayButtonClickSound();
+            StartCoroutine(QuitGameRoutine());
+        }
+
+        private IEnumerator QuitGameRoutine()
+        {
+            yield return new WaitForSecondsRealtime(0.08f);
+
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
             Application.Quit();
 #endif
+        }
+
+        private void EnsureMenuMusic()
+        {
+            AudioClip menuMusic = Resources.Load<AudioClip>(MenuMusicResource);
+            if (menuMusic == null)
+            {
+                return;
+            }
+
+            if (FindAnyObjectByType<AudioListener>() == null)
+            {
+                gameObject.AddComponent<AudioListener>();
+            }
+
+            AudioSource source = gameObject.AddComponent<AudioSource>();
+            source.clip = menuMusic;
+            source.loop = true;
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.volume = 0.45f;
+            source.Play();
         }
 
         /// <summary>

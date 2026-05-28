@@ -39,7 +39,7 @@ namespace Sub5Hell.UI
         [SerializeField] private Graphic messageLabel;
         [SerializeField] private CanvasGroup messageGroup;
         [SerializeField] private float messageSeconds = 5.5f;
-        [SerializeField] private string startMessage = "PEGUE AS 3 RELIQUIAS PARA ASCENDER AO GANDY'S HEAVEN.";
+        [SerializeField] private string startMessage = "COLLECT THE 3 RELICS TO ASCEND TO GANDY'S HEAVEN.";
 
         private Coroutine messageRoutine;
         private Coroutine hpShakeRoutine;
@@ -213,7 +213,7 @@ namespace Sub5Hell.UI
 
         private void OnAllItemsCollected()
         {
-            ShowMessage("O PORAO GEMEU. ELE ACORDOU.");
+            ShowMessage("ALL 3 ARTIFACTS COLLECTED. THE EXIT IS UNLOCKED.");
         }
 
         private void SetSlot(Image slot, bool collected)
@@ -242,7 +242,7 @@ namespace Sub5Hell.UI
             if (itemChecklistLabel != null)
             {
                 itemChecklistLabel.text =
-                    $"ARTEFATOS\n{Mark(hasIce)} GELO\n{Mark(hasGwasha)} GWASHA\n{Mark(hasCoconut)} AGUA DE COCO";
+                    $"ARTIFACTS\n{Mark(hasIce)} ICE\n{Mark(hasGwasha)} GWASHA\n{Mark(hasCoconut)} COCONUT WATER";
                 itemChecklistLabel.color = hasIce && hasGwasha && hasCoconut
                     ? collectedSlotColor
                     : new Color(0.94f, 0.82f, 0.72f, 1f);
@@ -251,8 +251,8 @@ namespace Sub5Hell.UI
             if (objectiveLabel != null)
             {
                 objectiveLabel.text = hasIce && hasGwasha && hasCoconut
-                    ? "PORTA DO ESPELHO LIBERADA"
-                    : "COLETE OS 3 ARTEFATOS";
+                    ? "EXIT UNLOCKED"
+                    : "COLLECT THE 3 ARTIFACTS";
                 objectiveLabel.color = hasIce && hasGwasha && hasCoconut
                     ? collectedSlotColor
                     : new Color(0.92f, 0.62f, 0.36f, 1f);
@@ -347,7 +347,7 @@ namespace Sub5Hell.UI
                 checklistFrameRect.localScale = Vector3.one * HudScale;
                 checklistFrame.GetComponent<Image>().sprite = CreateGradientSprite("ItemListGradient", new Color(0.018f, 0.014f, 0.010f, 0.94f), new Color(0.11f, 0.052f, 0.025f, 0.94f));
                 AddHudPanel("ItemListStroke", checklistFrameRect, Vector2.zero, new Vector2(362f, 174f), new Color(0.50f, 0.26f, 0.08f, 0.78f), 0);
-                objectiveLabel = CreateHudText("ObjectiveLabel", checklistFrameRect, "COLETE OS 3 ARTEFATOS", 16, new Vector2(8f, 54f), new Vector2(290f, 24f), TextAnchor.MiddleLeft);
+                objectiveLabel = CreateHudText("ObjectiveLabel", checklistFrameRect, "COLLECT THE 3 ARTIFACTS", 16, new Vector2(8f, 54f), new Vector2(290f, 24f), TextAnchor.MiddleLeft);
 
                 checklistText.transform.SetParent(checklistFrameRect, false);
                 checklistText.fontSize = 19;

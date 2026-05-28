@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Sub5Hell.Boss;
 using Sub5Hell.Core;
 using UnityEngine;
 
 namespace Sub5Hell.Items
 {
     /// <summary>
-    /// Runtime item identifiers for the three mandatory boss unlock pickups.
+    /// Runtime item identifiers for the three mandatory progression pickups.
     /// </summary>
     public enum ItemType
     {
@@ -18,7 +17,7 @@ namespace Sub5Hell.Items
 
     /// <summary>
     /// Attach to an empty GameObject named "ItemCollectionTracker" in GameScene.
-    /// Tracks the three key items and unlocks the boss room door.
+    /// Tracks the three key items and unlocks final progression.
     /// </summary>
     public sealed class ItemCollectionTracker : MonoBehaviour
     {
@@ -27,10 +26,7 @@ namespace Sub5Hell.Items
         public event Action<ItemType> ItemCollected;
         public event Action AllItemsCollected;
 
-        [SerializeField] private Collider2D bossDoorCollider;
-        [SerializeField] private GameObject bossDoorVisual;
-        [SerializeField] private JamesSaphire boss;
-        [SerializeField] private string unlockSfx = "boss_door_unlock";
+        [SerializeField] private string completionSfx = "item_collect";
 
         private readonly HashSet<ItemType> collected = new();
 
@@ -49,7 +45,7 @@ namespace Sub5Hell.Items
         }
 
         /// <summary>
-        /// Registers an item. When all three unique items are collected, the boss door is unlocked.
+        /// Registers an item. When all three unique items are collected, final progression is unlocked.
         /// </summary>
         public bool Register(ItemType itemType)
         {
@@ -62,7 +58,7 @@ namespace Sub5Hell.Items
 
             if (collected.Count >= RequiredCount)
             {
-                UnlockBossRoom();
+                CompleteCollection();
             }
 
             return true;
@@ -90,71 +86,11 @@ namespace Sub5Hell.Items
         public void ResetCollection()
         {
             collected.Clear();
-            if (bossDoorCollider != null)
-            {
-                bossDoorCollider.enabled = true;
-            }
-
-            if (bossDoorVisual != null)
-            {
-                bossDoorVisual.SetActive(true);
-            }
-
-            if (boss != null)
-            {
-                boss.gameObject.SetActive(false);
-            }
         }
 
-        /// <summary>
-        /// Assigns the boss-room door collider created by the dungeon generator.
-        /// </summary>
-        public void SetBossDoor(Collider2D doorCollider, GameObject doorVisual)
+        private void CompleteCollection()
         {
-            bossDoorCollider = doorCollider;
-            bossDoorVisual = doorVisual;
-        }
-
-        public void SetBoss(JamesSaphire bossInstance)
-        {
-            boss = bossInstance;
-            if (boss == null)
-            {
-                return;
-            }
-
-            if (HasAllItems())
-            {
-                boss.gameObject.SetActive(true);
-                boss.Activate();
-                return;
-            }
-
-            if (!HasAllItems())
-            {
-                boss.gameObject.SetActive(false);
-            }
-        }
-
-        private void UnlockBossRoom()
-        {
-            if (bossDoorCollider != null)
-            {
-                bossDoorCollider.enabled = false;
-            }
-
-            if (bossDoorVisual != null)
-            {
-                bossDoorVisual.SetActive(false);
-            }
-
-            if (boss != null)
-            {
-                boss.gameObject.SetActive(true);
-                boss.Activate();
-            }
-
-            AudioManager.Instance?.Play(unlockSfx);
+            AudioManager.Instance?.Play(completionSfx);
             AllItemsCollected?.Invoke();
         }
     }

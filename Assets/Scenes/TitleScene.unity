@@ -273,7 +273,6 @@ MonoBehaviour:
   sfxGroup: {fileID: 0}
   musicGroup: {fileID: 0}
   backgroundMusic: {fileID: 0}
-  bossMusic: {fileID: 0}
   musicVolume: 0.7
   dripLoop: {fileID: 0}
   dripVolume: 0.35
@@ -1069,7 +1068,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: ascenda do porao sub5
+  m_Text: ascend from sub5 basement
 --- !u!222 &1403977231
 CanvasRenderer:
   m_ObjectHideFlags: 0

@@ -31,7 +31,6 @@ namespace Sub5Hell.Core
 
         [Header("Music")]
         [SerializeField] private AudioClip backgroundMusic;
-        [SerializeField] private AudioClip bossMusic;
         [SerializeField] private float musicVolume = 0.7f;
 
         [Header("Ambient")]
@@ -92,14 +91,6 @@ namespace Sub5Hell.Core
         public void PlayMusic()
         {
             CrossfadeTo(backgroundMusic, 0.5f);
-        }
-
-        /// <summary>
-        /// Crossfades into boss music over two seconds.
-        /// </summary>
-        public void PlayBossMusic()
-        {
-            CrossfadeTo(bossMusic, 2f);
         }
 
         /// <summary>

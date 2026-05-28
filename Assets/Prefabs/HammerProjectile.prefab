@@ -179,4 +179,3 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   wallHitSfx: hammer_thud
-  enemyHitSfx: enemy_grunt

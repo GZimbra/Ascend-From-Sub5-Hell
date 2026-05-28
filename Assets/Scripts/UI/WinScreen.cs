@@ -13,7 +13,7 @@ namespace Sub5Hell.UI
         [SerializeField] private Graphic completionTimeLabel;
         [SerializeField] private ParticleSystem diamondRain;
         [SerializeField] private Button titleButton;
-        [SerializeField] private string completionPrefix = "JAMES SAPHIRE DELETADO.";
+        [SerializeField] private string completionPrefix = "ASCENSION COMPLETE.";
 
         private void OnEnable()
         {

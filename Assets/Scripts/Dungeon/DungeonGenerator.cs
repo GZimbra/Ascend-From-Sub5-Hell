@@ -12,14 +12,13 @@ namespace Sub5Hell.Dungeon
 {
     /// <summary>
     /// Attach to an empty GameObject named "DungeonGenerator" in GameScene.
-    /// Generates BSP rooms, corridors, Tilemaps, fog, lights, enemies, items and boss-room lock.
+    /// Generates BSP rooms, corridors, Tilemaps, fog, lights, items and final-room progression.
     /// </summary>
     public sealed class DungeonGenerator : MonoBehaviour
     {
         private const int ForegroundOrder = 35;
         private const int PickupOrder = 18;
         private const int EntityOrder = 20;
-        private const int BossOrder = 22;
 
         private enum TileKind
         {
@@ -54,14 +53,12 @@ namespace Sub5Hell.Dungeon
 
         [Header("Prefabs")]
         [SerializeField] private Transform player;
-        [SerializeField] private GameObject enemyPrefab;
         [SerializeField] private GameObject[] enemyPrefabs = new GameObject[0];
+        [SerializeField] private GameObject bossPrefab;
         [SerializeField] private ItemPickup icePickupPrefab;
         [SerializeField] private ItemPickup gwashaPickupPrefab;
         [SerializeField] private ItemPickup coconutPickupPrefab;
-        [SerializeField] private JamesSaphire bossPrefab;
         [SerializeField] private GameObject fogOverlayPrefab;
-        [SerializeField] private GameObject bossDoorPrefab;
         [SerializeField] private GameObject pipePrefab;
         [SerializeField] private GameObject hangingBulbPrefab;
         [SerializeField] private GameObject floorCrackPrefab;
@@ -81,16 +78,15 @@ namespace Sub5Hell.Dungeon
         [SerializeField] private GameObject bookshelfPrefab;
         [SerializeField] private GameObject tortureRackPrefab;
 
-        [Header("Enemies")]
-        [SerializeField] private int maxEnemies = 32;
-        [SerializeField] private Vector2Int enemiesPerRoomRange = new(2, 4);
-        [SerializeField] private Vector2Int forcedEnemiesPerRoomRange = new(4, 6);
-
         [Header("Lighting")]
         [SerializeField] private Light2D globalLight;
         [SerializeField] private Color roomLightColor = new(1f, 0.74f, 0.34f);
         [SerializeField] private float roomLightRadiusMin = 7.2f;
         [SerializeField] private float roomLightRadiusMax = 9.2f;
+
+        [Header("Enemy Spawners")]
+        [SerializeField] private int maxEnemiesPerSpawner = 7;
+        [SerializeField] private float enemySpawnInterval = 3.5f;
 
         [Header("Cave Fog")]
         [SerializeField] private bool usePlayerFog = true;
@@ -113,8 +109,7 @@ namespace Sub5Hell.Dungeon
         private readonly List<Vector2Int> corridorPositions = new();
         private TileKind[,] tiles;
         private RoomData startRoom;
-        private RoomData bossRoom;
-        private JamesSaphire activeBoss;
+        private RoomData exitRoom;
         private Sprite ritualCircleSprite;
         private Sprite bonePileSprite;
         private Sprite spikeTrapSprite;
@@ -149,7 +144,7 @@ namespace Sub5Hell.Dungeon
         private Sprite runtimePuddleTileSprite;
 
         public IReadOnlyList<RoomData> Rooms => rooms;
-        public RoomData BossRoom => bossRoom;
+        public RoomData ExitRoom => exitRoom;
 
         private void Start()
         {
@@ -213,7 +208,7 @@ namespace Sub5Hell.Dungeon
             rooms.Add(new RoomData(new RectInt(38, 29, 36, 22)));  // 04 salao ritual central
             rooms.Add(new RoomData(new RectInt(7, 43, 25, 15)));   // 05 estudo mentalidade
             rooms.Add(new RoomData(new RectInt(4, 62, 29, 16)));   // 06 sala disciplina/gym/item
-            rooms.Add(new RoomData(new RectInt(39, 65, 34, 13)));  // 07 sala do espelho/boss
+            rooms.Add(new RoomData(new RectInt(39, 65, 34, 13)));  // 07 sala do espelho/saida
             rooms.Add(new RoomData(new RectInt(79, 62, 29, 16)));  // 08 molde seu rosto/item
             rooms.Add(new RoomData(new RectInt(80, 43, 28, 15)));  // 09 quimica da atracao
             rooms.Add(new RoomData(new RectInt(34, 50, 8, 14)));   // 10 corredor cranio oeste
@@ -289,9 +284,9 @@ namespace Sub5Hell.Dungeon
         private void ClassifyRooms()
         {
             startRoom = rooms[0];
-            bossRoom = rooms[6];
+            exitRoom = rooms[6];
             startRoom.Kind = RoomData.RoomKind.Start;
-            bossRoom.Kind = RoomData.RoomKind.Boss;
+            exitRoom.Kind = RoomData.RoomKind.Exit;
 
             rooms[1].Kind = RoomData.RoomKind.Item;
             rooms[5].Kind = RoomData.RoomKind.Item;
@@ -566,12 +561,12 @@ namespace Sub5Hell.Dungeon
             SpawnMapBoundaryColliders();
             SpawnRoomLightsAndFog();
             SpawnItems();
+            SpawnEnemySpawners();
+            CreateBossSpawner();
             if (!useMapArtBackdrop)
             {
                 SpawnLooksmaxxingHorrorSetPieces();
             }
-            SpawnBossAndDoor();
-            SpawnEnemies();
         }
 
         private void SpawnPlayer()
@@ -595,14 +590,14 @@ namespace Sub5Hell.Dungeon
         private void SpawnRoomDressing(RoomData room)
         {
             Color theme = RoomThemeColor(room);
-            int extraWear = room.Kind == RoomData.RoomKind.Boss ? 2 : room.Kind == RoomData.RoomKind.Item ? 1 : 0;
+            int extraWear = room.Kind == RoomData.RoomKind.Exit ? 2 : room.Kind == RoomData.RoomKind.Item ? 1 : 0;
             SpawnPrefabInRoom(room, debrisPrefab, Random.Range(debrisPerRoomMin, debrisPerRoomMax + 1) + extraWear, 0.28f, 3f, false, theme);
             SpawnPrefabInRoom(room, wallStainPrefab, Random.Range(2, 5) + extraWear, 0.35f, 4f, true, theme);
             SpawnRoomThemeDressing(room, theme);
 
             if (hangingBulbPrefab != null)
             {
-                int bulbCount = room.Kind == RoomData.RoomKind.Boss ? 3 : Random.Range(1, 3);
+                int bulbCount = room.Kind == RoomData.RoomKind.Exit ? 3 : Random.Range(1, 3);
                 for (int i = 0; i < bulbCount; i++)
                 {
                     Vector2 position = RandomFloorPosition(room, 2.4f);
@@ -697,10 +692,10 @@ namespace Sub5Hell.Dungeon
                     SpawnSpriteProp("ItemRoom_OldCloth", RandomEdgeFloorPosition(room), GetPerfectSmilePosterSprite(), MutateColor(theme, 0.16f, 0.62f), 0.75f, 4, Random.Range(-25f, 25f));
                     SpawnSpriteProp("ItemRoom_BloodNote", RandomEdgeFloorPosition(room), GetJawDiagramSprite(), new Color(0.72f, 0.55f, 0.42f, 0.82f), 0.85f, 4, Random.Range(-20f, 20f));
                     break;
-                case RoomData.RoomKind.Boss:
+                case RoomData.RoomKind.Exit:
                     for (int i = 0; i < 5; i++)
                     {
-                        SpawnSpriteProp($"BossScatteredMask_{i}", RandomEdgeFloorPosition(room), GetBeautyMaskSprite(), new Color(0.74f, 0.58f, 0.54f, 0.78f), Random.Range(0.55f, 0.85f), 4, Random.Range(0f, 360f));
+                        SpawnSpriteProp($"ExitScatteredMask_{i}", RandomEdgeFloorPosition(room), GetBeautyMaskSprite(), new Color(0.74f, 0.58f, 0.54f, 0.78f), Random.Range(0.55f, 0.85f), 4, Random.Range(0f, 360f));
                     }
                     break;
                 default:
@@ -718,7 +713,7 @@ namespace Sub5Hell.Dungeon
             {
                 RoomData.RoomKind.Start => new Color(0.68f, 0.62f, 0.52f, 1f),
                 RoomData.RoomKind.Item => new Color(0.58f, 0.74f, 0.68f, 1f),
-                RoomData.RoomKind.Boss => new Color(0.82f, 0.22f, 0.20f, 1f),
+                RoomData.RoomKind.Exit => new Color(0.82f, 0.22f, 0.20f, 1f),
                 _ => ((room.Center.x + room.Center.y) % 3) switch
                 {
                     0 => new Color(0.58f, 0.54f, 0.49f, 1f),
@@ -775,15 +770,15 @@ namespace Sub5Hell.Dungeon
                 case RoomData.RoomKind.Item:
                     SpawnLootRoomSet(room);
                     break;
-                case RoomData.RoomKind.Boss:
-                    SpawnBossRitualSet(room);
+                case RoomData.RoomKind.Exit:
+                    SpawnExitRitualSet(room);
                     break;
                 default:
                     SpawnGenericDungeonSet(room);
                     break;
             }
 
-            int grateCount = room.Kind == RoomData.RoomKind.Boss ? 4 : Random.Range(1, 4);
+            int grateCount = room.Kind == RoomData.RoomKind.Exit ? 4 : Random.Range(1, 4);
             for (int i = 0; i < grateCount; i++)
             {
                 SpawnSpriteProp("FloorGrate", RandomFloorPosition(room, 2.6f), GetFloorGrateSprite(), new Color(0.20f, 0.22f, 0.23f, 0.82f), Random.Range(0.65f, 1.05f), 3, Random.Range(0f, 360f));
@@ -811,17 +806,17 @@ namespace Sub5Hell.Dungeon
             SpawnTorch(new Vector2(room.Bounds.xMax - 1.2f, center.y), $"Torch_Item_{room.Center.x}_{room.Center.y}_R");
         }
 
-        private void SpawnBossRitualSet(RoomData room)
+        private void SpawnExitRitualSet(RoomData room)
         {
             Vector2 center = room.Center;
-            SpawnSpriteProp("BossRitualCircle", center, GetRitualCircleSprite(), new Color(0.72f, 0.05f, 0.03f, 0.82f), 3.4f, 2, 0f);
-            SpawnSpriteProp("BossBloodSigil", center + new Vector2(0f, -2.1f), GetBloodMarkSprite(), new Color(0.62f, 0.01f, 0.01f, 0.72f), 2.3f, 2, 35f);
+            SpawnSpriteProp("ExitRitualCircle", center, GetRitualCircleSprite(), new Color(0.72f, 0.05f, 0.03f, 0.82f), 3.4f, 2, 0f);
+            SpawnSpriteProp("ExitBloodSigil", center + new Vector2(0f, -2.1f), GetBloodMarkSprite(), new Color(0.62f, 0.01f, 0.01f, 0.72f), 2.3f, 2, 35f);
 
             for (int i = 0; i < 6; i++)
             {
                 float angle = i * Mathf.PI * 2f / 6f;
                 Vector2 pos = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 4.4f;
-                SpawnTorch(pos, $"BossCandle_{i}", 0.75f, 4.8f, 1.15f);
+                SpawnTorch(pos, $"ExitCandle_{i}", 0.75f, 4.8f, 1.15f);
             }
 
         }
@@ -909,10 +904,10 @@ namespace Sub5Hell.Dungeon
 
         private void SpawnRoomFloorPlates(RoomData room)
         {
-            int plateCount = room.Kind == RoomData.RoomKind.Boss ? 16 : Mathf.Clamp(room.Bounds.width * room.Bounds.height / 24, 5, 11);
+            int plateCount = room.Kind == RoomData.RoomKind.Exit ? 16 : Mathf.Clamp(room.Bounds.width * room.Bounds.height / 24, 5, 11);
             for (int i = 0; i < plateCount; i++)
             {
-                Color tint = room.Kind == RoomData.RoomKind.Boss
+                Color tint = room.Kind == RoomData.RoomKind.Exit
                     ? new Color(0.42f, 0.16f, 0.14f, 0.78f)
                     : MutateColor(new Color(0.42f, 0.39f, 0.32f, 0.72f), 0.08f, 0.72f);
                 SpawnSpriteProp(
@@ -970,10 +965,10 @@ namespace Sub5Hell.Dungeon
                     SpawnSpriteProp("Scenario_VanityLight", RandomEdgeFloorPosition(room), GetVanityLightSprite(), new Color(1f, 0.66f, 0.32f, 0.96f), 1.35f, 13, Random.Range(-10f, 10f));
                     SpawnSpriteProp("Scenario_PerfectSkinJar", RandomFloorPosition(room, 3f), GetSkinJarSprite(), new Color(0.72f, 0.92f, 0.86f, 0.96f), 1.12f, 11, Random.Range(-18f, 18f));
                     break;
-                case RoomData.RoomKind.Boss:
-                    SpawnSpriteProp("Scenario_FaceMoldRack_Boss", (Vector2)room.Center + new Vector2(-4.6f, -2.8f), GetFaceMoldRackSprite(), new Color(0.86f, 0.72f, 0.64f, 0.98f), 1.75f, 11, -6f);
-                    SpawnSpriteProp("Scenario_BossVanityLight", (Vector2)room.Center + new Vector2(4.4f, 2.8f), GetVanityLightSprite(), new Color(1f, 0.20f, 0.12f, 0.98f), 1.65f, 13, 8f);
-                    SpawnSpriteProp("Scenario_SurgeryCurtain_Boss", (Vector2)room.Center + new Vector2(0f, -4.8f), GetClinicCurtainSprite(), new Color(0.45f, 0.015f, 0.012f, 0.95f), 1.8f, 10, 0f);
+                case RoomData.RoomKind.Exit:
+                    SpawnSpriteProp("Scenario_FaceMoldRack_Exit", (Vector2)room.Center + new Vector2(-4.6f, -2.8f), GetFaceMoldRackSprite(), new Color(0.86f, 0.72f, 0.64f, 0.98f), 1.75f, 11, -6f);
+                    SpawnSpriteProp("Scenario_ExitVanityLight", (Vector2)room.Center + new Vector2(4.4f, 2.8f), GetVanityLightSprite(), new Color(1f, 0.20f, 0.12f, 0.98f), 1.65f, 13, 8f);
+                    SpawnSpriteProp("Scenario_SurgeryCurtain_Exit", (Vector2)room.Center + new Vector2(0f, -4.8f), GetClinicCurtainSprite(), new Color(0.45f, 0.015f, 0.012f, 0.95f), 1.8f, 10, 0f);
                     break;
                 default:
                     if (Random.value > 0.35f)
@@ -1048,17 +1043,17 @@ namespace Sub5Hell.Dungeon
             SpawnWallExhibit(rooms[3], "Hub_SubshellSign", GetWarningSignSprite(), new Color(1f, 0.08f, 0.04f, 0.98f), 1.8f);
             SpawnWallExhibit(rooms[4], "Estudo_Mentalidade", GetCandleShelfSprite(), new Color(0.82f, 0.56f, 0.26f, 0.95f), 1.5f);
             SpawnWallExhibit(rooms[5], "Disciplina_GymBrick", GetBrickInsetSprite(), new Color(0.62f, 0.54f, 0.43f, 0.9f), 2.1f);
-            SpawnWallExhibit(rooms[6], "Boss_MirrorStage", GetCrackedMirrorSprite(), new Color(0.88f, 0.68f, 0.36f, 0.96f), 2.05f);
+            SpawnWallExhibit(rooms[6], "Exit_MirrorStage", GetCrackedMirrorSprite(), new Color(0.88f, 0.68f, 0.36f, 0.96f), 2.05f);
             SpawnWallExhibit(rooms[7], "FaceMold_PortraitWall", GetPortraitSprite(), new Color(0.75f, 0.52f, 0.38f, 0.95f), 1.65f);
             SpawnWallExhibit(rooms[8], "Quimica_Table", GetLaboratoryTableSprite(), new Color(0.76f, 0.48f, 0.24f, 0.94f), 1.75f);
             SpawnSpriteProp("FaceMold_SurgicalChair", (Vector2)rooms[7].Center + new Vector2(4.2f, -1.4f), GetSurgicalChairSprite(), new Color(0.62f, 0.52f, 0.44f, 0.98f), 1.35f, 9, -12f);
             SpawnSpriteProp("Chemistry_HangingTools", (Vector2)rooms[8].Center + new Vector2(-5.2f, 3.4f), GetHangingToolsSprite(), new Color(0.72f, 0.70f, 0.64f, 0.96f), 1.45f, 10, 0f);
             SpawnSpriteProp("Study_LockedCabinet", (Vector2)rooms[4].Center + new Vector2(-6.2f, 2.1f), GetLockedCabinetSprite(), new Color(0.55f, 0.34f, 0.15f, 0.98f), 1.35f, 9, 0f);
-            SpawnSpriteProp("Boss_BloodCandles", (Vector2)rooms[6].Center + new Vector2(0f, -4.2f), GetBloodCandleClusterSprite(), new Color(1f, 0.48f, 0.12f, 0.98f), 1.8f, 12, 0f);
+            SpawnSpriteProp("Exit_BloodCandles", (Vector2)rooms[6].Center + new Vector2(0f, -4.2f), GetBloodCandleClusterSprite(), new Color(1f, 0.48f, 0.12f, 0.98f), 1.8f, 12, 0f);
 
             foreach (RoomData room in rooms)
             {
-                int brickCount = room.Kind == RoomData.RoomKind.Boss ? 4 : 2;
+                int brickCount = room.Kind == RoomData.RoomKind.Exit ? 4 : 2;
                 for (int i = 0; i < brickCount; i++)
                 {
                     SpawnSpriteProp(
@@ -1300,6 +1295,44 @@ namespace Sub5Hell.Dungeon
             }
         }
 
+        private void SpawnEnemySpawners()
+        {
+            if (enemyPrefabs == null || enemyPrefabs.Length == 0 || player == null)
+            {
+                return;
+            }
+
+            int[] roomIndices = { 1, 2, 3, 4, 5, 7, 8, 9 };
+            for (int i = 0; i < roomIndices.Length; i++)
+            {
+                if (roomIndices[i] < 0 || roomIndices[i] >= rooms.Count)
+                {
+                    continue;
+                }
+
+                RoomData room = rooms[roomIndices[i]];
+                GameObject spawnerObject = new($"EnemySpawner_Room_{roomIndices[i]:00}");
+                spawnerObject.transform.SetParent(transform);
+                spawnerObject.transform.position = RandomEdgeFloorPosition(room);
+                EnemySpawner spawner = spawnerObject.AddComponent<EnemySpawner>();
+                spawner.Configure(enemyPrefabs, player, floorTilemap, maxEnemiesPerSpawner, enemySpawnInterval + i * 0.65f);
+            }
+        }
+
+        private void CreateBossSpawner()
+        {
+            if (bossPrefab == null || exitRoom == null)
+            {
+                return;
+            }
+
+            GameObject spawnerObject = new("BossSpawner_FinalRoom");
+            spawnerObject.transform.SetParent(transform);
+            spawnerObject.transform.position = (Vector2)exitRoom.Center;
+            BossSpawner spawner = spawnerObject.AddComponent<BossSpawner>();
+            spawner.Configure(bossPrefab, player, floorTilemap, (Vector2)exitRoom.Center);
+        }
+
         private void SpawnLooksmaxxingHorrorSetPieces()
         {
             if (rooms.Count == 0)
@@ -1315,11 +1348,11 @@ namespace Sub5Hell.Dungeon
             SpawnLooksProp("PerfectSmilePoster_Depot", RoomAtOrLast(4), GetPerfectSmilePosterSprite(), new Color(0.95f, 0.86f, 0.82f, 0.95f), 1.25f, 9);
             SpawnLooksProp("PerfectSkinJar_Library", RoomAtOrLast(9), GetSkinJarSprite(), new Color(0.72f, 0.90f, 0.88f, 0.95f), 1.15f, 9);
 
-            if (bossRoom != null)
+            if (exitRoom != null)
             {
-                SpawnSpriteProp("PerfectFaceSigil_Boss", (Vector2)bossRoom.Center + new Vector2(-3f, 2.4f), GetBeautyMaskSprite(), new Color(1f, 0.78f, 0.78f, 0.85f), 1.55f, 9, -12f);
-                SpawnSpriteProp("JawlineNeedle_Boss", (Vector2)bossRoom.Center + new Vector2(3.3f, -2.3f), GetSyringeSprite(), new Color(0.78f, 0.05f, 0.06f, 0.95f), 1.35f, 9, 28f);
-                SpawnSpriteProp("MoggedJawDiagram_Boss", (Vector2)bossRoom.Center + new Vector2(0f, 3.6f), GetJawDiagramSprite(), new Color(0.80f, 0.10f, 0.10f, 0.95f), 1.45f, 9, 0f);
+                SpawnSpriteProp("PerfectFaceSigil_Exit", (Vector2)exitRoom.Center + new Vector2(-3f, 2.4f), GetBeautyMaskSprite(), new Color(1f, 0.78f, 0.78f, 0.85f), 1.55f, 9, -12f);
+                SpawnSpriteProp("JawlineNeedle_Exit", (Vector2)exitRoom.Center + new Vector2(3.3f, -2.3f), GetSyringeSprite(), new Color(0.78f, 0.05f, 0.06f, 0.95f), 1.35f, 9, 28f);
+                SpawnSpriteProp("MoggedJawDiagram_Exit", (Vector2)exitRoom.Center + new Vector2(0f, 3.6f), GetJawDiagramSprite(), new Color(0.80f, 0.10f, 0.10f, 0.95f), 1.45f, 9, 0f);
             }
         }
 
@@ -1334,150 +1367,9 @@ namespace Sub5Hell.Dungeon
             SpawnSpriteProp(name, position, sprite, color, scale, order, Random.Range(-18f, 18f));
         }
 
-        private void SpawnBossAndDoor()
+        private void CompleteRunIfExitUnlocked(RoomData room)
         {
-            if (bossRoom == null)
-            {
-                return;
-            }
-
-            if (bossPrefab != null)
-            {
-                activeBoss = Instantiate(bossPrefab, (Vector2)bossRoom.Center, Quaternion.identity, transform);
-                SetSpriteOrder(activeBoss.gameObject, BossOrder);
-                activeBoss.ConfigureActivationRoom(bossRoom);
-                AttachMovementAnimator(activeBoss.gameObject, 0.04f, 5.5f, true);
-                ItemCollectionTracker.Instance?.SetBoss(activeBoss);
-                activeBoss.gameObject.SetActive(ItemCollectionTracker.Instance != null && ItemCollectionTracker.Instance.HasAllItems());
-            }
-
-            bool fixedBossDoor = rooms.Count > 6 && bossRoom == rooms[6];
-            Vector2Int doorTile = fixedBossDoor
-                ? new Vector2Int(56, 61)
-                : corridorDoorCandidates.OrderBy(p => Vector2Int.Distance(p, bossRoom.Center)).FirstOrDefault();
-            if (doorTile == default)
-            {
-                doorTile = bossRoom.Center + Vector2Int.left * (bossRoom.Bounds.width / 2);
-            }
-
-            Vector2 doorPosition = fixedBossDoor ? new Vector2(56.5f, 62f) : (Vector2)doorTile;
-            GameObject door = bossDoorPrefab != null
-                ? Instantiate(bossDoorPrefab, doorPosition, Quaternion.identity, transform)
-                : new GameObject("BossDoor");
-            door.transform.position = doorPosition;
-            Collider2D doorCollider = door.GetComponent<Collider2D>() ?? door.AddComponent<BoxCollider2D>();
-            if (fixedBossDoor && doorCollider is BoxCollider2D box)
-            {
-                box.size = new Vector2(2.1f, 1.1f);
-            }
-
-            ItemCollectionTracker.Instance?.SetBossDoor(doorCollider, door);
-        }
-
-        private void SpawnEnemies()
-        {
-            PlayerHealth health = player != null ? player.GetComponent<PlayerHealth>() : null;
-            int spawned = 0;
-            foreach (RoomData room in rooms)
-            {
-                if (spawned >= maxEnemies)
-                {
-                    break;
-                }
-
-                bool forcedEnemyRoom = rooms.Count > 7 && room == rooms[7];
-                if (room.Kind != RoomData.RoomKind.Normal && !forcedEnemyRoom)
-                {
-                    continue;
-                }
-
-                Vector2Int range = forcedEnemyRoom ? forcedEnemiesPerRoomRange : enemiesPerRoomRange;
-                int count = Random.Range(range.x, range.y + 1);
-                for (int i = 0; i < count; i++)
-                {
-                    if (spawned >= maxEnemies)
-                    {
-                        break;
-                    }
-
-                    GameObject selectedEnemyPrefab = GetEnemyPrefab();
-                    if (selectedEnemyPrefab == null)
-                    {
-                        continue;
-                    }
-
-                    Vector2 spawn = RandomEnemySpawnPosition(room);
-                    GameObject enemy = Instantiate(selectedEnemyPrefab, spawn, Quaternion.identity, transform);
-                    ConfigureMovableEntity(enemy);
-                    SetSpriteOrder(enemy, EntityOrder);
-                    AttachMovementAnimator(enemy, 0.06f, 8.5f, true);
-                    EnemyAI ai = enemy.GetComponent<EnemyAI>();
-                    if (ai != null)
-                    {
-                        ai.SetPlayer(player, health);
-                        ai.ConfigureNavigation(floorTilemap);
-                    }
-
-                    spawned++;
-                }
-            }
-        }
-
-        private GameObject GetEnemyPrefab()
-        {
-            if (enemyPrefabs != null && enemyPrefabs.Length > 0)
-            {
-                int validCount = 0;
-                for (int i = 0; i < enemyPrefabs.Length; i++)
-                {
-                    if (enemyPrefabs[i] != null)
-                    {
-                        validCount++;
-                    }
-                }
-
-                if (validCount > 0)
-                {
-                    int selected = Random.Range(0, validCount);
-                    for (int i = 0; i < enemyPrefabs.Length; i++)
-                    {
-                        if (enemyPrefabs[i] == null)
-                        {
-                            continue;
-                        }
-
-                        if (selected == 0)
-                        {
-                            return enemyPrefabs[i];
-                        }
-
-                        selected--;
-                    }
-                }
-            }
-
-            return enemyPrefab;
-        }
-
-        private Vector2 RandomEnemySpawnPosition(RoomData room)
-        {
-            for (int attempt = 0; attempt < 24; attempt++)
-            {
-                Vector2 candidate = (Vector2)room.Center + Random.insideUnitCircle * Mathf.Min(3f, Mathf.Max(1f, room.Bounds.width * 0.25f));
-                Vector3Int cell = floorTilemap != null ? floorTilemap.WorldToCell(candidate) : Vector3Int.RoundToInt(candidate);
-                Vector2 center = floorTilemap != null ? (Vector2)floorTilemap.GetCellCenterWorld(cell) : candidate;
-                if ((floorTilemap == null || floorTilemap.HasTile(cell)) && HasOpenEntitySpace(center))
-                {
-                    return center;
-                }
-            }
-
-            if (TryFindOpenFloorNear(room.Center, out Vector2 openPosition))
-            {
-                return openPosition;
-            }
-
-            return (Vector2)room.Center;
+            // Final progression is now gated by BossHealth.RegisterWin() on boss death.
         }
 
         private bool TryFindOpenFloorNear(Vector2Int origin, out Vector2 openPosition)
@@ -1592,14 +1484,6 @@ namespace Sub5Hell.Dungeon
             if (room.FogOverlay != null)
             {
                 room.FogOverlay.SetActive(false);
-            }
-        }
-
-        private void ActivateBossIfNeeded(RoomData room)
-        {
-            if (room == bossRoom && ItemCollectionTracker.Instance != null && ItemCollectionTracker.Instance.HasAllItems())
-            {
-                activeBoss?.Activate();
             }
         }
 
@@ -2378,9 +2262,9 @@ namespace Sub5Hell.Dungeon
                 }
 
                 generator?.RevealRoomAt(other.transform.position);
-                if (room?.Kind == RoomData.RoomKind.Boss)
+                if (room?.Kind == RoomData.RoomKind.Exit)
                 {
-                    generator?.ActivateBossIfNeeded(room);
+                    generator?.CompleteRunIfExitUnlocked(room);
                 }
             }
         }

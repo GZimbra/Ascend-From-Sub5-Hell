@@ -30,15 +30,22 @@ namespace Sub5Hell.EditorTools
         private const string ResourcesRoot = Root + "/Resources";
         private const string ResourceSprites = ResourcesRoot + "/Sprites";
         private const string PlayerAnimationSprites = ResourceSprites + "/PlayerAnimation";
+        private const string EnemySprites = Root + "/Inimigos";
+        private const string BossSprites = Root + "/Boss";
         private const string Tiles = Root + "/Tilemaps";
         private const string Prefabs = Root + "/Prefabs";
         private const string Scenes = Root + "/Scenes";
+        private const string SourceAssets = "SourceAssets";
+        private const string SourcePlayerAnimation = SourceAssets + "/PlayerAnimation";
 
         [MenuItem("Tools/SUB5 HELL/Setup Complete Project")]
         public static void SetupCompleteProject()
         {
             EnsureFolders();
             EnsureLayer("Wall");
+            EnsureLayer("Entity");
+            EnsureTag("Enemy");
+            EnsureTag("Boss");
             EnsureBothInputHandlers();
             Dictionary<string, Sprite> sprites = CreateSprites();
             Dictionary<string, TileBase> tiles = CreateTiles(sprites);
@@ -47,26 +54,26 @@ namespace Sub5Hell.EditorTools
             Sprite playerSprite = LoadArtSprite("player.png", sprites["Player"]);
             if (!EnsureDirectionalPlayerAnimationSprites())
             {
-                string playerAnimationSource = File.Exists("player/davidgandy.png") ? "player/davidgandy.png" : $"{Root}/Art/player.png";
+                string playerAnimationSource = File.Exists($"{SourcePlayerAnimation}/davidgandy.png") ? $"{SourcePlayerAnimation}/davidgandy.png" : $"{Root}/Art/player.png";
                 EnsurePlayerAnimationSprites(playerAnimationSource);
             }
             playerSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{PlayerAnimationSprites}/player_down_0.png") ?? playerSprite;
-            Sprite bossSprite = LoadArtSprite("boss.png", sprites["Boss"]);
-            Sprite enemySprite = LoadArtSprite("inimigo.png", sprites["Enemy"]);
-            Sprite enemy2Sprite = LoadArtSprite("inimigo 2.png", sprites["Enemy"]);
-            Sprite enemy3Sprite = LoadArtSprite("inimigo 3.png", sprites["Enemy"]);
             Sprite hammerSprite = LoadArtSprite("martelo.png", sprites["Hammer"]);
+            Sprite iceSprite = LoadArtSprite("gelo.png", sprites["Ice"]);
             Sprite gwashaSprite = LoadArtSprite("gwasha.png", sprites["Gwasha"]);
             Sprite coconutSprite = LoadArtSprite("agua de coco.png", sprites["Coconut"]);
+            Sprite enemy1Sprite = LoadEnemySprite("Inimigo1.png", "inimigo1.png", sprites["Enemy1"]);
+            Sprite enemy2Sprite = LoadEnemySprite("Inimigo2.png", "inimigo2.png", sprites["Enemy2"]);
+            Sprite enemy3Sprite = LoadEnemySprite("Inimigo3.png", "inimigo3.png", sprites["Enemy3"]);
+            Sprite bossSprite = LoadBossSprite("Boss.png", "boss.png", sprites["Boss"]);
             GameObject hammerPrefab = CreateHammerPrefab(hammerSprite);
-            GameObject bossProjectilePrefab = CreateBossProjectilePrefab(sprites["BossProjectile"]);
-            GameObject enemyPrefab = CreateEnemyPrefab("Enemy", enemySprite);
-            GameObject enemy2Prefab = CreateEnemyPrefab("Enemy2", enemy2Sprite);
-            GameObject enemy3Prefab = CreateEnemyPrefab("Enemy3", enemy3Sprite);
-            GameObject[] enemyPrefabs = { enemyPrefab, enemy2Prefab, enemy3Prefab };
             GameObject playerPrefab = CreatePlayerPrefab(playerSprite, hammerSprite, sprites["SwingArc"], hammerPrefab);
+            GameObject enemy1Prefab = CreateEnemyPrefab<EnemyMeleeAttack>("Inimigo1", enemy1Sprite, 3, 2.1f, 10);
+            GameObject enemy2Prefab = CreateEnemyPrefab<EnemyRunner>("Inimigo2", enemy2Sprite, 4, 2.0f, 12);
+            GameObject enemy3Prefab = CreateEnemyPrefab<EnemyDasher>("Inimigo3", enemy3Sprite, 5, 1.85f, 15);
+            GameObject[] enemyPrefabs = { enemy1Prefab, enemy2Prefab, enemy3Prefab };
+            GameObject bossPrefab = CreateBossPrefab(bossSprite);
             GameObject fogPrefab = CreateFogPrefab(sprites["Fog"]);
-            GameObject doorPrefab = CreateDoorPrefab(sprites["Door"]);
             GameObject pipePrefab = CreateDecorationPrefab("ExposedPipe", sprites["Pipe"], 4);
             GameObject bulbPrefab = CreateHangingBulbPrefab(sprites["Bulb"]);
             GameObject crackPrefab = CreateDecorationPrefab("FloorCrack", sprites["Crack"], 2);
@@ -85,13 +92,12 @@ namespace Sub5Hell.EditorTools
             GameObject secretPassagePrefab = CreateDecorationPrefab("MapSecretPassageDot", sprites["SecretPassage"], 13);
             GameObject bookshelfPrefab = CreateDecorationPrefab("MapBookshelf", sprites["Bookshelf"], 11);
             GameObject tortureRackPrefab = CreateDecorationPrefab("MapTortureRack", sprites["TortureRack"], 11);
-            GameObject icePrefab = CreateItemPrefab("PedacoDeGelo", sprites["Ice"], ItemType.PedacoDeGelo, new Color(0.2f, 0.8f, 1f));
+            GameObject icePrefab = CreateItemPrefab("PedacoDeGelo", iceSprite, ItemType.PedacoDeGelo, new Color(0.2f, 0.8f, 1f));
             GameObject gwashaPrefab = CreateItemPrefab("Gwasha", gwashaSprite, ItemType.Gwasha, new Color(0.1f, 1f, 0.2f));
             GameObject coconutPrefab = CreateItemPrefab("AguaDeCoco", coconutSprite, ItemType.AguaDeCoco, new Color(1f, 0.6f, 0.1f));
-            GameObject bossPrefab = CreateBossPrefab(bossSprite, bossProjectilePrefab);
 
             CreateTitleScene();
-            CreateGameScene(playerPrefab, enemyPrefab, enemyPrefabs, icePrefab, gwashaPrefab, coconutPrefab, bossPrefab, fogPrefab, doorPrefab, pipePrefab, bulbPrefab, crackPrefab, debrisPrefab, pillarPrefab, stainPrefab, entranceMarkerPrefab, savePointPrefab, stairsDownPrefab, stairsUpPrefab, chestPrefab, altarPrefab, lockedDoorMarkerPrefab, unlockedDoorMarkerPrefab, blockedDoorMarkerPrefab, secretPassagePrefab, bookshelfPrefab, tortureRackPrefab, tiles);
+            CreateGameScene(playerPrefab, enemyPrefabs, bossPrefab, icePrefab, gwashaPrefab, coconutPrefab, fogPrefab, pipePrefab, bulbPrefab, crackPrefab, debrisPrefab, pillarPrefab, stainPrefab, entranceMarkerPrefab, savePointPrefab, stairsDownPrefab, stairsUpPrefab, chestPrefab, altarPrefab, lockedDoorMarkerPrefab, unlockedDoorMarkerPrefab, blockedDoorMarkerPrefab, secretPassagePrefab, bookshelfPrefab, tortureRackPrefab, tiles);
             ConfigureBuildSettings();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -100,7 +106,7 @@ namespace Sub5Hell.EditorTools
 
         private static void EnsureFolders()
         {
-            foreach (string folder in new[] { Generated, Sprites, ResourcesRoot, ResourceSprites, PlayerAnimationSprites, Tiles, Prefabs, Scenes, Root + "/Scripts", Root + "/ScriptableObjects" })
+            foreach (string folder in new[] { Generated, Sprites, ResourcesRoot, ResourceSprites, PlayerAnimationSprites, EnemySprites, BossSprites, Tiles, Prefabs, Scenes, Root + "/Scripts", Root + "/ScriptableObjects" })
             {
                 EnsureFolder(folder);
             }
@@ -109,6 +115,20 @@ namespace Sub5Hell.EditorTools
         private static Sprite LoadArtSprite(string fileName, Sprite fallback)
         {
             Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{Root}/Art/{fileName}");
+            return sprite != null ? sprite : fallback;
+        }
+
+        private static Sprite LoadEnemySprite(string preferredName, string fallbackName, Sprite fallback)
+        {
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{EnemySprites}/{preferredName}");
+            sprite ??= AssetDatabase.LoadAssetAtPath<Sprite>($"{EnemySprites}/{fallbackName}");
+            return sprite != null ? sprite : fallback;
+        }
+
+        private static Sprite LoadBossSprite(string preferredName, string fallbackName, Sprite fallback)
+        {
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{BossSprites}/{preferredName}");
+            sprite ??= AssetDatabase.LoadAssetAtPath<Sprite>($"{BossSprites}/{fallbackName}");
             return sprite != null ? sprite : fallback;
         }
 
@@ -148,6 +168,23 @@ namespace Sub5Hell.EditorTools
             Debug.LogWarning($"No free user layer slot available for {layerName}. Configure collision layers manually.");
         }
 
+        private static void EnsureTag(string tagName)
+        {
+            SerializedObject tagManager = new(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            SerializedProperty tags = tagManager.FindProperty("tags");
+            for (int i = 0; i < tags.arraySize; i++)
+            {
+                if (tags.GetArrayElementAtIndex(i).stringValue == tagName)
+                {
+                    return;
+                }
+            }
+
+            tags.InsertArrayElementAtIndex(tags.arraySize);
+            tags.GetArrayElementAtIndex(tags.arraySize - 1).stringValue = tagName;
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void EnsureBothInputHandlers()
         {
             SerializedObject projectSettings = new(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -164,17 +201,17 @@ namespace Sub5Hell.EditorTools
             return new Dictionary<string, Sprite>
             {
                 ["Player"] = CreateSprite("player_sigma", new Color(0.95f, 0.95f, 0.95f), 32, 32, true),
-                ["Enemy"] = CreateSprite("enemy_shadow", new Color(0.35f, 0.02f, 0.02f), 32, 32, true),
-                ["Boss"] = CreateSprite("james_saphire", new Color(0.02f, 0.05f, 0.75f), 96, 96, true),
+                ["Enemy1"] = CreateSprite("inimigo1_fallback", new Color(0.75f, 0.05f, 0.04f), 32, 32, true),
+                ["Enemy2"] = CreateSprite("inimigo2_fallback", new Color(0.95f, 0.28f, 0.02f), 32, 32, true),
+                ["Enemy3"] = CreateSprite("inimigo3_fallback", new Color(0.48f, 0.02f, 0.62f), 32, 32, true),
+                ["Boss"] = CreateSprite("boss_fallback", new Color(0.22f, 0f, 0.02f), 64, 64, true),
                 ["Hammer"] = CreateHammerSprite(),
                 ["Crosshair"] = CreateSprite("crosshair", new Color(1f, 0.05f, 0.05f), 24, 24, false),
                 ["SwingArc"] = CreateSwingArcSprite(),
-                ["BossProjectile"] = CreateBossProjectilePillSprite(),
                 ["Ice"] = CreateIceShardSprite(),
                 ["Gwasha"] = CreateGwashaVialSprite(),
                 ["Coconut"] = CreateCoconutSprite(),
                 ["Fog"] = CreateSprite("fog_black", new Color(0f, 0f, 0f, 0.92f), 32, 32, false),
-                ["Door"] = CreateSprite("boss_door", new Color(0.55f, 0.02f, 0.02f), 32, 32, false),
                 ["Floor"] = CreateHandDrawnWoodFloorSprite(),
                 ["Wall"] = CreateHandDrawnWallSprite("tile_wall_drawn", new Color(0.23f, 0.20f, 0.16f), new Color(0.045f, 0.038f, 0.032f)),
                 ["WallTop"] = CreateHandDrawnWallSprite("tile_wall_top_drawn", new Color(0.36f, 0.30f, 0.22f), new Color(0.07f, 0.055f, 0.04f)),
@@ -298,10 +335,10 @@ namespace Sub5Hell.EditorTools
         {
             (string Direction, string Path, int FrameCount)[] sheets =
             {
-                ("down", "player/para_baixo.png", 7),
-                ("up", "player/para_cima.png", 2),
-                ("left", "player/para_esquerda.png", 7),
-                ("right", "player/Para_direita.png", 7)
+                ("down", $"{SourcePlayerAnimation}/para_baixo.png", 7),
+                ("up", $"{SourcePlayerAnimation}/para_cima.png", 2),
+                ("left", $"{SourcePlayerAnimation}/para_esquerda.png", 7),
+                ("right", $"{SourcePlayerAnimation}/Para_direita.png", 7)
             };
 
             for (int i = 0; i < sheets.Length; i++)
@@ -828,50 +865,6 @@ namespace Sub5Hell.EditorTools
             });
         }
 
-        private static Sprite CreateBossProjectilePillSprite()
-        {
-            return CreateCustomSprite("boss_orb", 20, 20, (x, y) =>
-            {
-                Color outline = new(0.09f, 0.085f, 0.1f, 1f);
-                Color body = new(0.025f, 0.022f, 0.028f, 1f);
-                Color shade = new(0.005f, 0.004f, 0.006f, 1f);
-                Color highlight = new(0.34f, 0.32f, 0.36f, 1f);
-
-                float cx = x < 10 ? 6.5f : 12.5f;
-                bool capsule =
-                    (x >= 6 && x <= 13 && y >= 5 && y <= 14) ||
-                    (x < 7 && y >= 7 && y <= 12 && Vector2.Distance(new Vector2(x, y), new Vector2(6.5f, 9.5f)) <= 4.5f) ||
-                    (x > 12 && y >= 7 && y <= 12 && Vector2.Distance(new Vector2(x, y), new Vector2(12.5f, 9.5f)) <= 4.5f);
-
-                if (!capsule)
-                {
-                    return Color.clear;
-                }
-
-                bool edge = x <= 4 || x >= 15 || y <= 5 || y >= 14;
-                bool seam = x == 9 || x == 10;
-                bool specular = x >= 6 && x <= 9 && y >= 11 && y <= 12;
-                bool lowerShade = y <= 7 || Vector2.Distance(new Vector2(x, y), new Vector2(cx, 9.5f)) > 3.8f;
-
-                if (edge)
-                {
-                    return outline;
-                }
-
-                if (specular)
-                {
-                    return highlight;
-                }
-
-                if (seam || lowerShade)
-                {
-                    return shade;
-                }
-
-                return body;
-            });
-        }
-
         private static Sprite CreatePuddleSprite()
         {
             return CreateCustomSprite("tile_puddle", 32, 32, (x, y) =>
@@ -1288,76 +1281,88 @@ namespace Sub5Hell.EditorTools
             return SavePrefab(root, $"{Prefabs}/HammerProjectile.prefab");
         }
 
-        private static GameObject CreateEnemyPrefab(string name, Sprite sprite)
+        private static GameObject CreateEnemyPrefab<T>(string name, Sprite sprite, int maxHealth, float moveSpeed, int damage) where T : EnemyBase
         {
             GameObject root = new(name);
-            root.AddComponent<SpriteRenderer>().sprite = sprite;
+            SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingOrder = 20;
+
             Rigidbody2D rb = root.AddComponent<Rigidbody2D>();
             rb.gravityScale = 0f;
             rb.freezeRotation = true;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+
             CircleCollider2D collider = root.AddComponent<CircleCollider2D>();
-            collider.radius = 0.4f;
-            EnemyAI ai = root.AddComponent<EnemyAI>();
+            collider.radius = 0.42f;
+
             EnemyHealth health = root.AddComponent<EnemyHealth>();
-            SetInt(ai, "contactDamage", 15);
-            SetFloat(ai, "attackCooldown", 0.65f);
-            SetFloat(ai, "detectionRange", 999f);
-            SetFloat(ai, "normalSpeed", 2.25f);
-            SetFloat(ai, "panicSpeed", 3.15f);
-            SetFloat(ai, "waypointReachedDistance", 0.25f);
-            SetFloat(ai, "pathRefreshSeconds", 0.22f);
-            SetInt(ai, "pathSearchMaxCells", 4096);
-            SetFloat(ai, "wallProbeDistance", 0.35f);
-            SetFloat(ai, "floorProbeDistance", 0.35f);
-            SetLayerMask(ai, "wallLayer", LayerMask.GetMask("Wall"));
-            SetColor(health, "deathBloodColor", new Color(0.72f, 0.01f, 0.005f, 1f));
-            SetColor(health, "deathAshColor", new Color(0.28f, 0.005f, 0.005f, 1f));
+            T behavior = root.AddComponent<T>();
+            EntityLabyrinthLimiter limiter = root.AddComponent<EntityLabyrinthLimiter>();
+
+            SetInt(health, "maxHealth", maxHealth);
+            SetFloat(behavior, "moveSpeed", moveSpeed);
+            SetInt(behavior, "contactDamage", damage);
+            SetFloat(behavior, "detectionRange", 18f);
+            SetFloat(behavior, "stopDistance", 1.05f);
+            SetFloat(behavior, "attackRange", 1.15f);
+            SetFloat(behavior, "attackCooldown", 0.85f);
+            SetLayer(root, "Entity");
+            root.tag = "Enemy";
+            _ = limiter;
             return SavePrefab(root, $"{Prefabs}/{name}.prefab");
         }
 
-        private static GameObject CreateBossProjectilePrefab(Sprite sprite)
+        private static GameObject CreateBossPrefab(Sprite sprite)
         {
-            GameObject root = new("BossProjectile");
-            root.AddComponent<SpriteRenderer>().sprite = sprite;
-            Rigidbody2D rb = root.AddComponent<Rigidbody2D>();
-            rb.gravityScale = 0f;
-            CircleCollider2D collider = root.AddComponent<CircleCollider2D>();
-            collider.isTrigger = true;
-            BossProjectile projectile = root.AddComponent<BossProjectile>();
-            SetLayerMask(projectile, "wallLayer", LayerMask.GetMask("Wall"));
-            return SavePrefab(root, $"{Prefabs}/BossProjectile.prefab");
-        }
+            GameObject root = new("Boss");
+            SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingOrder = 20;
 
-        private static GameObject CreateBossPrefab(Sprite sprite, GameObject projectilePrefab)
-        {
-            GameObject root = new("JamesSaphire");
-            root.transform.localScale = Vector3.one * 2f;
-            root.AddComponent<SpriteRenderer>().sprite = sprite;
             Rigidbody2D rb = root.AddComponent<Rigidbody2D>();
             rb.gravityScale = 0f;
             rb.freezeRotation = true;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+
             CircleCollider2D collider = root.AddComponent<CircleCollider2D>();
-            collider.radius = 0.5f;
-            JamesSaphire boss = root.AddComponent<JamesSaphire>();
+            collider.radius = 0.42f;
 
-            GameObject eyeLightObject = new("WhiteEyesLight");
-            eyeLightObject.transform.SetParent(root.transform);
-            eyeLightObject.transform.localPosition = Vector3.zero;
-            Light2D eyes = eyeLightObject.AddComponent<Light2D>();
-            eyes.lightType = Light2D.LightType.Point;
-            eyes.color = Color.white;
-            eyes.pointLightOuterRadius = 2.5f;
-            eyes.intensity = 1.2f;
+            BossHealth health = root.AddComponent<BossHealth>();
+            BossController controller = root.AddComponent<BossController>();
+            EntityLabyrinthLimiter limiter = root.AddComponent<EntityLabyrinthLimiter>();
 
-            SetObject(boss, "projectilePrefab", projectilePrefab.GetComponent<BossProjectile>());
-            SetObject(boss, "eyeLight", eyes);
-            SetFloat(boss, "activationDetectionRange", 13f);
-            SetLayerMask(boss, "wallLayer", LayerMask.GetMask("Wall"));
-            return SavePrefab(root, $"{Prefabs}/JamesSaphire.prefab");
+            root.transform.localScale = new Vector3(2f, 2f, 1f);
+            SetLayer(root, "Entity");
+            root.tag = "Boss";
+
+            SetInt(health, "maxHealth", 45);
+            SetFloat(health, "deathEffectLifetime", 3f);
+            SetFloat(controller, "moveSpeed", 1.25f);
+            SetFloat(controller, "phaseTwoSpeedMultiplier", 1.45f);
+            SetFloat(controller, "stopDistance", 1.35f);
+            SetInt(controller, "meleeDamage", 10);
+            SetFloat(controller, "meleeCooldown", 1f);
+            SetFloat(controller, "chargeTriggerMinDistance", 3.2f);
+            SetFloat(controller, "chargeTriggerMaxDistance", 8f);
+            SetFloat(controller, "chargeWindupSeconds", 1.1f);
+            SetFloat(controller, "chargeSpeed", 9f);
+            SetFloat(controller, "chargeDuration", 0.32f);
+            SetFloat(controller, "chargeCooldown", 4.2f);
+            SetInt(controller, "chargeDamage", 22);
+            SetFloat(controller, "screamRadius", 4.4f);
+            SetFloat(controller, "screamCooldown", 5.5f);
+            SetInt(controller, "screamDamage", 9);
+            SetFloat(controller, "screamSlowSeconds", 1.7f);
+            SetFloat(controller, "shadowCooldown", 3.8f);
+            SetFloat(controller, "shadowDelay", 0.8f);
+            SetFloat(controller, "shadowRadius", 2.3f);
+            SetInt(controller, "shadowDamage", 16);
+            _ = limiter;
+
+            return SavePrefab(root, $"{Prefabs}/Boss.prefab");
         }
 
         private static GameObject CreateItemPrefab(string name, Sprite sprite, ItemType type, Color lightColor)
@@ -1387,18 +1392,6 @@ namespace Sub5Hell.EditorTools
             renderer.sprite = sprite;
             renderer.sortingOrder = 50;
             return SavePrefab(root, $"{Prefabs}/FogOfWar.prefab");
-        }
-
-        private static GameObject CreateDoorPrefab(Sprite sprite)
-        {
-            GameObject root = new("BossDoor");
-            SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
-            renderer.sprite = sprite;
-            renderer.sortingOrder = 10;
-            BoxCollider2D collider = root.AddComponent<BoxCollider2D>();
-            collider.size = Vector2.one;
-            root.layer = LayerMask.NameToLayer("Wall") >= 0 ? LayerMask.NameToLayer("Wall") : 0;
-            return SavePrefab(root, $"{Prefabs}/BossDoor.prefab");
         }
 
         private static GameObject CreateDecorationPrefab(string name, Sprite sprite, int sortingOrder)
@@ -1538,7 +1531,7 @@ namespace Sub5Hell.EditorTools
             CanvasGroup titleGroup = title.gameObject.AddComponent<CanvasGroup>();
             Text red = CreateText("TitleRedGlitch", canvas.transform, "SUB5 HELL", 160, new Color(1f, 0f, 0f, 0.5f), new Vector2(5f, 190f), new Vector2(1200f, 210f), TextAnchor.MiddleCenter);
             Text cyan = CreateText("TitleCyanGlitch", canvas.transform, "SUB5 HELL", 160, new Color(0f, 0.8f, 1f, 0.35f), new Vector2(-5f, 190f), new Vector2(1200f, 210f), TextAnchor.MiddleCenter);
-            CreateText("Subtitle", canvas.transform, "ascenda do porao sub5", 30, new Color(0.88f, 0.84f, 0.74f, 1f), new Vector2(0f, 58f), new Vector2(900f, 70f), TextAnchor.MiddleCenter);
+            CreateText("Subtitle", canvas.transform, "ascend from sub5 basement", 30, new Color(0.88f, 0.84f, 0.74f, 1f), new Vector2(0f, 58f), new Vector2(900f, 70f), TextAnchor.MiddleCenter);
 
             GameObject menuPanel = CreatePanel("MainMenuPanel", canvas.transform, new Color(0.015f, 0.012f, 0.010f, 0.84f), new Vector2(0f, -150f), new Vector2(430f, 250f));
             Image panelImage = menuPanel.GetComponent<Image>();
@@ -1566,14 +1559,12 @@ namespace Sub5Hell.EditorTools
 
         private static void CreateGameScene(
             GameObject playerPrefab,
-            GameObject enemyPrefab,
             GameObject[] enemyPrefabs,
+            GameObject bossPrefab,
             GameObject icePrefab,
             GameObject gwashaPrefab,
             GameObject coconutPrefab,
-            GameObject bossPrefab,
             GameObject fogPrefab,
-            GameObject doorPrefab,
             GameObject pipePrefab,
             GameObject bulbPrefab,
             GameObject crackPrefab,
@@ -1633,14 +1624,12 @@ namespace Sub5Hell.EditorTools
             SetObject(generator, "wallTopTile", tiles["WallTop"]);
             SetObject(generator, "puddleTile", tiles["Puddle"]);
             SetObject(generator, "player", player.transform);
-            SetObject(generator, "enemyPrefab", enemyPrefab);
             SetArray(generator, "enemyPrefabs", enemyPrefabs);
+            SetObject(generator, "bossPrefab", bossPrefab);
             SetObject(generator, "icePickupPrefab", icePrefab.GetComponent<ItemPickup>());
             SetObject(generator, "gwashaPickupPrefab", gwashaPrefab.GetComponent<ItemPickup>());
             SetObject(generator, "coconutPickupPrefab", coconutPrefab.GetComponent<ItemPickup>());
-            SetObject(generator, "bossPrefab", bossPrefab.GetComponent<JamesSaphire>());
             SetObject(generator, "fogOverlayPrefab", fogPrefab);
-            SetObject(generator, "bossDoorPrefab", doorPrefab);
             SetObject(generator, "pipePrefab", pipePrefab);
             SetObject(generator, "hangingBulbPrefab", bulbPrefab);
             SetObject(generator, "floorCrackPrefab", crackPrefab);
@@ -1670,6 +1659,8 @@ namespace Sub5Hell.EditorTools
             SetFloat(generator, "mapBoundaryPadding", 1.2f);
             SetFloat(generator, "roomLightRadiusMin", 7.2f);
             SetFloat(generator, "roomLightRadiusMax", 9.2f);
+            SetInt(generator, "maxEnemiesPerSpawner", 7);
+            SetFloat(generator, "enemySpawnInterval", 3.5f);
             SetBool(generator, "spawnScenarioDecorations", true);
             SetInt(generator, "cracksPerRoomMin", 0);
             SetInt(generator, "cracksPerRoomMax", 0);
@@ -1735,7 +1726,7 @@ namespace Sub5Hell.EditorTools
             Image iceSlot = CreateCircle("ItemSlotIce", canvas.transform, new Vector2(680f, 470f), 32f, new Color(0.25f, 0.25f, 0.25f, 0.8f));
             Image gwashaSlot = CreateCircle("ItemSlotGwasha", canvas.transform, new Vector2(724f, 470f), 32f, new Color(0.25f, 0.25f, 0.25f, 0.8f));
             Image coconutSlot = CreateCircle("ItemSlotCoconut", canvas.transform, new Vector2(768f, 470f), 32f, new Color(0.25f, 0.25f, 0.25f, 0.8f));
-            Text itemChecklist = CreateText("ItemChecklist", canvas.transform, "ITENS NECESSARIOS\n[ ] PEDACO DE GELO\n[ ] GWASHA\n[ ] AGUA DE COCO", 16, Color.white, new Vector2(620f, 360f), new Vector2(280f, 120f), TextAnchor.UpperLeft);
+            Text itemChecklist = CreateText("ItemChecklist", canvas.transform, "REQUIRED ITEMS\n[ ] ICE SHARD\n[ ] GWASHA\n[ ] COCONUT WATER", 16, Color.white, new Vector2(620f, 360f), new Vector2(280f, 120f), TextAnchor.UpperLeft);
 
             Image[] ammoDots = new Image[12];
             for (int i = 0; i < ammoDots.Length; i++)
@@ -1759,10 +1750,8 @@ namespace Sub5Hell.EditorTools
             SetObject(minimap, "playerDot", playerDot);
             SetObject(minimap, "player", player.transform);
 
-            Image vignette = CreatePanel("BossVignette", canvas.transform, new Color(0f, 0f, 0f, 0.4f), Vector2.zero, new Vector2(1920f, 1080f)).GetComponent<Image>();
             Image whiteFlash = CreatePanel("WhiteFlash", canvas.transform, Color.clear, Vector2.zero, new Vector2(1920f, 1080f)).GetComponent<Image>();
             Image pickupOverlay = CreatePanel("PickupOverlay", canvas.transform, Color.clear, Vector2.zero, new Vector2(1920f, 1080f)).GetComponent<Image>();
-            vignette.raycastTarget = false;
             whiteFlash.raycastTarget = false;
             pickupOverlay.raycastTarget = false;
 
@@ -1780,16 +1769,15 @@ namespace Sub5Hell.EditorTools
             SetObject(hud, "messageLabel", message);
             SetObject(hud, "messageGroup", messageGroup);
             SetFloat(hud, "messageSeconds", 5.5f);
-            SetString(hud, "startMessage", "PEGUE AS 3 RELIQUIAS PARA ASCENDER AO GANDY'S HEAVEN.");
+            SetString(hud, "startMessage", "COLLECT THE 3 RELICS TO ASCEND TO GANDY'S HEAVEN.");
 
-            DeathScreen death = CreateScreen<DeathScreen>(canvas.transform, "DeathScreen", "MOGGADO", "o porao te moggou.", "TENTAR DE NOVO");
-            WinScreen win = CreateScreen<WinScreen>(canvas.transform, "WinScreen", "ASCENDEU AO GANDY'S HEAVEN", "JAMES SAPHIRE DELETADO.", "TITULO");
-            SetString(win, "completionPrefix", "JAMES SAPHIRE DELETADO.");
+            DeathScreen death = CreateScreen<DeathScreen>(canvas.transform, "DeathScreen", "MOGGED", "the basement mogged you.", "TRY AGAIN");
+            WinScreen win = CreateScreen<WinScreen>(canvas.transform, "WinScreen", "ASCENDED TO GANDY'S HEAVEN", "ASCENSION COMPLETE.", "TITLE");
+            SetString(win, "completionPrefix", "ASCENSION COMPLETE.");
             _ = death;
             _ = win;
 
             _ = pickupOverlay;
-            _ = vignette;
             _ = whiteFlash;
         }
 
@@ -1892,7 +1880,7 @@ namespace Sub5Hell.EditorTools
         private static Image CreateCircle(string name, Transform parent, Vector2 position, float size, Color color)
         {
             Image image = CreatePanel(name, parent, color, position, new Vector2(size, size)).GetComponent<Image>();
-            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{Sprites}/boss_orb.png") ?? image.sprite;
+            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{Sprites}/crosshair.png") ?? image.sprite;
             return image;
         }
 
@@ -1922,6 +1910,20 @@ namespace Sub5Hell.EditorTools
             {
                 property.objectReferenceValue = value;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        private static void SetLayer(GameObject target, string layerName)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            int layer = LayerMask.NameToLayer(layerName);
+            if (layer >= 0)
+            {
+                target.layer = layer;
             }
         }
 

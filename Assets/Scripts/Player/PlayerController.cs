@@ -156,7 +156,7 @@ namespace Sub5Hell.Player
         private bool CanMove()
         {
             GameState state = GameManager.Instance != null ? GameManager.Instance.CurrentState : GameState.PLAYING;
-            if (state == GameState.PLAYING || state == GameState.BOSS_FIGHT)
+            if (state == GameState.PLAYING)
             {
                 return true;
             }
